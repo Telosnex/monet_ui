@@ -7,7 +7,6 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:monet_ui/fonts/font_height_equalizer.g.dart';
 import 'package:monet_ui/fonts/text_metrics.dart';
 import 'package:monet_ui/widgets/ancestor_raster_scale.dart';
 import 'package:monet_ui/widgets/monet_perf_debug_switches.dart';
@@ -53,7 +52,7 @@ class RenderMonetRichText extends RenderBox
     // Public constructor parameters: callers are in different libraries from
     // this split render-object file, so they cannot pass private field names.
     bool preferDirectPaint = false,
-    bool centerCapHeight = true,
+    OpticalCentering centering = OpticalCentering.mixedCase,
     Color? strokeColor,
     double strokeWidth = 1,
     Color Function()? paintStrokeColor,
@@ -77,7 +76,7 @@ class RenderMonetRichText extends RenderBox
        _ancestorRasterScale = ancestorRasterScaleSignal.quantizedScale {
     // The field also has a default so objects created before a hot reload
     // have a value.
-    _centerCapHeight = centerCapHeight;
+    _centering = centering;
     if (!MonetPerfDebugSwitches.disableCachedRendering &&
         (_paintColor != null ||
             _paintShadows != null ||
@@ -222,7 +221,7 @@ class RenderMonetRichText extends RenderBox
   Color? _pendingGlyphMaskTone;
   bool _paintDrivenByAncestor;
   bool _preferDirectPaint;
-  bool _centerCapHeight = false;
+  OpticalCentering _centering = OpticalCentering.box;
   // The widget State/scope owns this signal; this render object only listens.
   AncestorRasterScaleSignal _ancestorRasterScaleSignal;
   double _ancestorRasterScale;
@@ -242,7 +241,7 @@ class RenderMonetRichText extends RenderBox
 
   /// Vertical distance from the box origin to the painted paragraph.
   ///
-  /// Set by [performLayout]. Zero unless [_centerCapHeight] moves the text.
+  /// Set by [performLayout]. Zero unless [_centering] moves the text.
   double _paragraphTop = 0;
 
   /// Horizontal distance from the box origin to the painted paragraph.
@@ -252,6 +251,7 @@ class RenderMonetRichText extends RenderBox
 
   /// Last font family looked up in libmonet's cap-height table.
   String? _capHeightFamily;
+  OpticalCentering? _capHeightCentering;
   double? _capHeightEm;
 
   /// Where the paragraph is painted inside this box.
@@ -569,9 +569,9 @@ class RenderMonetRichText extends RenderBox
     _markParagraphStale();
   }
 
-  set centerCapHeight(bool value) {
-    if (_centerCapHeight == value) return;
-    _centerCapHeight = value;
+  set centering(OpticalCentering value) {
+    if (_centering == value) return;
+    _centering = value;
     // The shift changes the reported baseline, so parents must lay out again.
     _markLayoutStale();
   }
@@ -1523,7 +1523,8 @@ class RenderMonetRichText extends RenderBox
 
   /// Distance to move the paragraph down so the text is centred in its box.
   ///
-  /// The capitals are centred in the first line box.
+  /// The band that [_centering] selects (OpticalCentering) is centred in the
+  /// first line box.
   ///
   /// Children are centred on the line box, and the line box spans the font's
   /// ascent and descent. Fonts whose capitals do not sit in the middle of that
@@ -1535,11 +1536,12 @@ class RenderMonetRichText extends RenderBox
   /// baseline and line height come from this layout, so platform differences
   /// in ascent and descent are included.
   ///
-  /// Returns zero when the font has no usable cap height ([_capHeightFor]).
+  /// Returns zero for OpticalCentering.box, and when the font has no usable
+  /// cap height ([_centredHeightFor]).
   double _capHeightShiftFor(ParagraphResult result) {
-    if (!_centerCapHeight || result.lines.isEmpty) return 0;
+    if (result.lines.isEmpty) return 0;
     final line = result.lines.first;
-    final capHeight = _capHeightFor(result, line);
+    final capHeight = _centredHeightFor(result, line);
     if (capHeight == null) return 0;
     // Unsnapped: performLayout snaps it together with the children.
     return capHeightCentringShift(
@@ -1552,12 +1554,13 @@ class RenderMonetRichText extends RenderBox
     );
   }
 
-  /// The cap height of [result]'s font, in logical pixels. Null when the
-  /// font has no measured cap height, or the measurement exceeds [line]'s
-  /// ascent: it is then not a cap band, for example in fonts that draw guide
-  /// lines.
-  double? _capHeightFor(ParagraphResult result, ui.LineMetrics line) {
-    final capHeightEm = _capHeightEmFor(result.input.style.fontFamily);
+  /// Height of the band that [_centering] centres in [result]'s font, in
+  /// logical pixels (opticalCentringHeightEm). Null for OpticalCentering.box,
+  /// when the font has no measured cap height, or when the band exceeds
+  /// [line]'s ascent: it is then not a cap band, for example in fonts that
+  /// draw guide lines.
+  double? _centredHeightFor(ParagraphResult result, ui.LineMetrics line) {
+    final capHeightEm = _centredHeightEmFor(result.input.style.fontFamily);
     if (capHeightEm == null) return null;
     final capHeight = capHeightEm * _fontSizeOf(result);
     if (capHeight <= 0 || capHeight > line.unscaledAscent) return null;
@@ -1579,18 +1582,19 @@ class RenderMonetRichText extends RenderBox
   static double _fontSizeOf(ParagraphResult result) => result.input.textScaler
       .scale(result.input.style.fontSize ?? kDefaultFontSize);
 
-  /// Centre of the last line's capitals, from the paragraph top, before the
+  /// Centre of the last line's centred band (its capitals for
+  /// OpticalCentering.capHeight), from the paragraph top, before the
   /// cap-height shift. Null for one line, or when [_capHeightShiftFor] does
-  /// not centre capitals.
+  /// not move the text.
   ///
   /// The cap-height shift centres the first line's capitals in the first
   /// line box. Later lines have other heights, for example when an icon makes
   /// the first line taller, so their capitals are off the centre of their
   /// boxes. Children beside the last line follow its capitals instead.
   double? _lastLineCapCentre(ParagraphResult result, double lastLineTop) {
-    if (!_centerCapHeight || result.lines.length < 2) return null;
+    if (result.lines.length < 2) return null;
     final line = result.lines.last;
-    final capHeight = _capHeightFor(result, line);
+    final capHeight = _centredHeightFor(result, line);
     if (capHeight == null) return null;
     return lastLineTop + _paintedBaseline(line.ascent) - capHeight / 2;
   }
@@ -1614,11 +1618,12 @@ class RenderMonetRichText extends RenderBox
     return ui.PlatformDispatcher.instance.implicitView?.devicePixelRatio ?? 1.0;
   }
 
-  double? _capHeightEmFor(String? fontFamily) {
+  double? _centredHeightEmFor(String? fontFamily) {
     // Normalizing a family name allocates; families rarely change.
-    if (fontFamily != _capHeightFamily) {
+    if (fontFamily != _capHeightFamily || _centering != _capHeightCentering) {
       _capHeightFamily = fontFamily;
-      _capHeightEm = rasterCapHeightEmForFontFamily(fontFamily);
+      _capHeightCentering = _centering;
+      _capHeightEm = opticalCentringHeightEm(fontFamily, _centering);
     }
     return _capHeightEm;
   }
@@ -2062,10 +2067,10 @@ class RenderMonetRichText extends RenderBox
         ),
       )
       ..add(
-        FlagProperty(
-          'centerCapHeight',
-          value: _centerCapHeight,
-          ifFalse: 'cap height not centred',
+        EnumProperty<OpticalCentering>(
+          'centering',
+          _centering,
+          defaultValue: OpticalCentering.mixedCase,
         ),
       )
       ..add(DoubleProperty('paragraphTop', _paragraphTop, defaultValue: 0))

@@ -55,8 +55,8 @@ class DropdownRow extends HookWidget {
               color: MonetTheme.of(context).primary.fill,
             ),
           ),
-        // MonetRichText centres the label's capitals on the icon
-        // (centerCapHeight), not its line box.
+        // MonetRichText centres the label's letters on the icon
+        // (centering), not its line box.
         Flexible(
           child: MonetRichText(
             text: label,

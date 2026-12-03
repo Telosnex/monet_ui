@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'package:monet_ui/fonts/text_metrics.dart';
 import 'package:monet_ui/widgets/ancestor_raster_scale.dart';
 import 'package:monet_ui/widgets/rich_text/render_monet_rich_text.dart';
 
@@ -51,7 +52,7 @@ class MonetRichText extends MultiChildRenderObjectWidget {
     this.toneForTextMasking,
     this.paintDrivenByAncestor = false,
     this.preferDirectPaint = false,
-    this.centerCapHeight = true,
+    this.centering = OpticalCentering.mixedCase,
     this.strokeColor,
     this.strokeWidth = 1,
     this.paintStrokeColor,
@@ -90,7 +91,7 @@ class MonetRichText extends MultiChildRenderObjectWidget {
     this.toneForTextMasking,
     this.paintDrivenByAncestor = false,
     this.preferDirectPaint = false,
-    this.centerCapHeight = true,
+    this.centering = OpticalCentering.mixedCase,
     this.strokeColor,
     this.strokeWidth = 1,
     this.paintStrokeColor,
@@ -200,18 +201,21 @@ class MonetRichText extends MultiChildRenderObjectWidget {
   /// is cheaper than many leaf-level drivers.
   final bool paintDrivenByAncestor;
 
-  /// Centres the font's capitals in the line box instead of its ascent and
-  /// descent.
+  /// Which height of the letters is centred in the first line box, so the
+  /// text lines up with widgets beside it. See [OpticalCentering] for each
+  /// value and where to use it.
   ///
-  /// Leading and trailing children are centred on the line box. Without this,
-  /// text in fonts with uneven ascent and descent, such as caps-only fonts,
-  /// sits above or below those children. The text moves inside the same box,
-  /// so layout size does not change. Wrapped lines all move by the same
-  /// amount. Fonts without a measured cap height are not moved.
+  /// Leading and trailing children are centred on the line box, and a row
+  /// centres this whole box, so they line up with the centred letters. The
+  /// text moves inside its box; the box grows only when a font needs a shift
+  /// larger than its own space above and below the letters. Wrapped lines all
+  /// move by the same amount. Fonts without a measured cap height do not
+  /// move.
   ///
-  /// Defaults to true. Turn it off where text must share a baseline with
-  /// text drawn by another widget in a different font.
-  final bool centerCapHeight;
+  /// Defaults to [OpticalCentering.mixedCase]. Use [OpticalCentering.box]
+  /// where text must share a baseline with text drawn by another widget in a
+  /// different font.
+  final OpticalCentering centering;
 
   /// When false, text is laid out on a single line (`maxLines` forced to 1)
   /// and truncated for trailing children. Matches the common "chip with
@@ -260,7 +264,7 @@ class MonetRichText extends MultiChildRenderObjectWidget {
       toneForTextMasking: toneForTextMasking,
       paintDrivenByAncestor: paintDrivenByAncestor,
       preferDirectPaint: preferDirectPaint,
-      centerCapHeight: centerCapHeight,
+      centering: centering,
       strokeColor: strokeColor,
       strokeWidth: strokeWidth,
       paintStrokeColor: paintStrokeColor,
@@ -298,7 +302,7 @@ class MonetRichText extends MultiChildRenderObjectWidget {
       ..toneForTextMasking = toneForTextMasking
       ..paintDrivenByAncestor = paintDrivenByAncestor
       ..preferDirectPaint = preferDirectPaint
-      ..centerCapHeight = centerCapHeight
+      ..centering = centering
       ..strokeWidth = strokeWidth
       ..strokeColor = strokeColor
       ..paintStrokeColor = paintStrokeColor

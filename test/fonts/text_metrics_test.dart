@@ -82,8 +82,45 @@ void main() {
         const TextStyle(fontFamily: 'Not A Font', fontSize: 17),
         textScaler: TextScaler.noScaling,
         devicePixelRatio: 2,
+        centering: OpticalCentering.mixedCase,
       ),
       0,
     );
+  });
+
+  test('opticalCentringHeightEm', () {
+    const family = 'Tenali Ramakrishna';
+    final cap = rasterCapHeightEmForFontFamily(family)!;
+    final x = rasterXHeightEmForFontFamily(family)!;
+    expect(opticalCentringHeightEm(family, OpticalCentering.box), isNull);
+    expect(opticalCentringHeightEm(family, OpticalCentering.capHeight), cap);
+    expect(
+      opticalCentringHeightEm(family, OpticalCentering.mixedCase),
+      (cap + x) / 2,
+    );
+    expect(
+      opticalCentringHeightEm('Not A Font', OpticalCentering.capHeight),
+      isNull,
+    );
+  });
+
+  test('capHeightShiftForTextStyle snaps every value to device pixels', () {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    for (final centering in OpticalCentering.values) {
+      for (final dpr in [1.0, 2.0, 3.0, 2.625]) {
+        final shift = capHeightShiftForTextStyle(
+          const TextStyle(fontFamily: 'Tenali Ramakrishna', fontSize: 17),
+          textScaler: TextScaler.noScaling,
+          devicePixelRatio: dpr,
+          centering: centering,
+        );
+        final devicePixels = shift * dpr;
+        expect(
+          devicePixels,
+          closeTo(devicePixels.roundToDouble(), 1e-9),
+          reason: '${centering.name} at $dpr',
+        );
+      }
+    }
   });
 }

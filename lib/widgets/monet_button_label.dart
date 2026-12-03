@@ -8,7 +8,7 @@ import 'package:pixel_snap_fork/material.dart';
 /// The icon flows inline with the text so wrapped lines use the full width.
 ///
 /// Static and paint-driven labels use the same renderer, which centres the
-/// label font's capitals on the icon (see [MonetRichText.centerCapHeight])
+/// label's letters on the icon (see [MonetRichText.centering])
 /// and follows the platform text size and bold-text settings.
 class MonetButtonLabel extends StatelessWidget {
   const MonetButtonLabel({

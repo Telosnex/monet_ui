@@ -309,8 +309,8 @@ class _DropdownLabel extends StatelessWidget {
         Flexible(
           child:
               selectedWidget ??
-              // MonetRichText centres the label's capitals on the
-              // chevron (centerCapHeight), as MonetButtonLabel does for chips.
+              // MonetRichText centres the label's letters on the
+              // chevron (centering), as MonetButtonLabel does for chips.
               MonetRichText(
                 text: label,
                 textStyle: style,

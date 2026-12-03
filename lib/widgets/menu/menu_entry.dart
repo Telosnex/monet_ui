@@ -561,8 +561,8 @@ class MenuEntryImpl extends HookWidget {
                       crossAxisAlignment: .start,
                       children: [
                         if (hasTitle)
-                          // MonetRichText centres the title's capitals
-                          // on the icon (centerCapHeight), not its line box.
+                          // MonetRichText centres the title's letters
+                          // on the icon (centering), not its line box.
                           MonetRichText(
                             leading: [
                               if (inlineIcon != null) ...[

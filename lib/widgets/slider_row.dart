@@ -315,8 +315,8 @@ class _ProminentLabel extends StatelessWidget {
             Flexible(
               child: Padding(
                 padding: const .only(left: HorizontalPadding.amount),
-                // MonetRichText centres the label's capitals on the
-                // tooltip icon (centerCapHeight), not its line box.
+                // MonetRichText centres the label's letters on the
+                // tooltip icon (centering), not its line box.
                 child: MonetRichText(
                   text: label,
                   textStyle: SettingsRow.labelTextStyle(context),

@@ -110,8 +110,8 @@ class ControlRowHeader extends StatelessWidget {
           ],
         );
       }
-      // MonetRichText centres the label's capitals on the icons beside
-      // it (centerCapHeight), not its line box. SelectionArea keeps it
+      // MonetRichText centres the label's letters on the icons beside
+      // it (centering), not its line box. SelectionArea keeps it
       // selectable, as SelectableText was.
       return ThemeSelection(
         child: SelectionArea(

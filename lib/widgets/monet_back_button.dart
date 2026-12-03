@@ -117,7 +117,7 @@ class MonetBackButton extends HookWidget {
                             .merge(boldTextStyleOf(context)),
                     textScaler: MediaQuery.textScalerOf(context),
                     ellipsis: '',
-                    centerCapHeight: false,
+                    centering: .box,
                   ),
                   HorizontalPaddingHalf(),
                 ],

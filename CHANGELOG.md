@@ -1,3 +1,32 @@
+## 1.8.0
+
+Text centring next to icons, with one setting in every widget (ADR 039 in
+telosnex).
+
+- New `OpticalCentering` (`box`, `capHeight`, `mixedCase`) selects which
+  height of the letters is centred. Its documentation says where to use each
+  value.
+- `MonetRichText`: `centering` replaces `centerCapHeight`. The default is
+  now `mixedCase`: halfway between the middle of the capitals and the middle
+  of the lowercase, where usual text looks centred. Before, it centred the
+  capitals. Text with lowercase letters moves up by up to 1 px next to
+  icons. For content that is always capitals or digits, such as counts and
+  times, set `centering: .capHeight` to keep the old position.
+- New `OpticalCenter` (`widgets/optical_center.dart`), moved from telosnex.
+  It moves a `Text` or other one-line text by the same amount as
+  `MonetRichText`.
+- `capHeightShiftForTextStyle`: the required `centering` replaces
+  `mixedCase`. New `opticalCentringHeightEm`.
+
+Migration:
+
+| Before | After |
+|---|---|
+| `centerCapHeight: true` or omitted | `centering: .capHeight` to keep the position, or omit for `mixedCase` |
+| `centerCapHeight: false` | `centering: .box` |
+| `capHeightShiftForTextStyle(..., mixedCase: true)` | `centering: .mixedCase` |
+| `capHeightShiftForTextStyle(...)` | `centering: .capHeight` |
+
 ## 1.7.7
 
 Faster layout and paint. Output is the same.

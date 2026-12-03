@@ -112,7 +112,7 @@ class MonetAppBarTitleOnly extends HookWidget implements PreferredSizeWidget {
           shadows?.firstOrNull?.color ?? style.shadows?.firstOrNull?.color,
       textScaler: MediaQuery.textScalerOf(context),
       softWrap: false,
-      centerCapHeight: false,
+      centering: .box,
     );
 
     final backButton = MonetBackButton(
