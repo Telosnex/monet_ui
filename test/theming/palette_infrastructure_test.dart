@@ -1,15 +1,11 @@
-// Imports tool/ or reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monet_ui/colorspaces/color_model.dart';
 import 'package:monet_ui/monet_ui.dart';
 import 'package:monet_ui/theming/palette_lerped.dart';
+
+import '../helpers/package_file.dart';
 
 MonetThemeData theme({
   Algo algo = Algo.apca,
@@ -36,9 +32,8 @@ class _CountingPalette extends RolePalette {
 }
 
 void main() {
-  test('output schema includes every public color getter', () {
-    final source = File('lib/theming/palette.dart')
-        .readAsStringSync()
+  test('output schema includes every public color getter', () async {
+    final source = (await readPackageString('lib/theming/palette.dart'))
         .split('class _ComputedPalette')
         .first;
     final getters = RegExp(r'Color get (\w+);')
@@ -391,7 +386,11 @@ void main() {
       expect(ios, isNot(same(android)));
       expect(android.platform, TargetPlatform.android);
       expect(ios.platform, TargetPlatform.iOS);
-      expect(android.splashFactory, InkSparkle.splashFactory);
+      // ThemeData uses InkSparkle on Android, except on the web.
+      expect(
+        android.splashFactory,
+        kIsWeb ? InkRipple.splashFactory : InkSparkle.splashFactory,
+      );
       expect(ios.splashFactory, InkRipple.splashFactory);
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       expect(data.createThemeData(context), same(android));

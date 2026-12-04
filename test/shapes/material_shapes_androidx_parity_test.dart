@@ -1,12 +1,9 @@
-// Imports tool/ or reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monet_ui/shapes/material_expressive_shape.dart';
+
+import '../helpers/package_file.dart';
 
 const _source = 'androidx.compose.material3:material3:1.5.0-alpha27';
 const _coordinateOrder = [
@@ -21,10 +18,11 @@ const _coordinateOrder = [
 ];
 
 void main() {
-  test('every Material shape cubic matches the AndroidX reference', () {
+  test('every Material shape cubic matches the AndroidX reference', () async {
     final fixture = jsonDecode(
-      File('test/shapes/fixtures/material_shapes_androidx.json')
-          .readAsStringSync(),
+      await readPackageString(
+        'test/shapes/fixtures/material_shapes_androidx.json',
+      ),
     ) as Map<String, dynamic>;
     expect(fixture['source'], _source);
     expect(fixture['coordinateOrder'], _coordinateOrder);

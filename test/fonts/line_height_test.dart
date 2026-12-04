@@ -1,16 +1,14 @@
-// Imports tool/ or reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monet_ui/monet_ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../helpers/package_file.dart';
+import '../helpers/real_fonts.dart';
+
 /// docs/design/ADR_font_line_height.md in telosnex, I1 to I4 and I6.
 void main() {
+  useRealFonts();
   group('lineHeightForFontFamily', () {
     test('I1: fits the ink plus the clearance, with the floor', () {
       var count = 0;
@@ -117,12 +115,11 @@ void main() {
 
   group('patchFontLineMetrics', () {
     late ByteData tenali;
-    setUpAll(() {
-      tenali = ByteData.sublistView(
-        File('test/assets/fonts/TenaliRamakrishna-Regular.ttf')
-            .readAsBytesSync(),
-      );
-    });
+    setUpAll(
+      () async => tenali = await readPackageBytes(
+        'test/assets/fonts/TenaliRamakrishna-Regular.ttf',
+      ),
+    );
 
     Future<LineMetrics> layout(String family, {double? height}) async {
       final painter = TextPainter(
