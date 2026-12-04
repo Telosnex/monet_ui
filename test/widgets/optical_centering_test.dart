@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/services.dart';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -8,22 +6,25 @@ import 'package:monet_ui/fonts/text_metrics.dart';
 import 'package:monet_ui/widgets/monet_rich_text.dart';
 import 'package:monet_ui/widgets/optical_center.dart';
 
+import '../helpers/package_file.dart';
+import '../helpers/real_fonts.dart';
+
 /// ADR 039 in telosnex (docs/ADR_039_OPTICAL_TEXT_CENTRING.md), I1 to I4.
 ///
 /// Tenali Ramakrishna has tall lowercase, so its capHeight and mixedCase
 /// centres are far apart.
 void main() {
+  useRealFonts();
   const family = 'Tenali Ramakrishna';
   const style = TextStyle(fontFamily: family, fontSize: 20);
   const iconKey = Key('icon');
   const icon = SizedBox(key: iconKey, width: 10, height: 10);
 
   Future<void> loadTenali(WidgetTester tester) => tester.runAsync(() async {
-    final bytes = File('test/assets/fonts/TenaliRamakrishna-Regular.ttf')
-        .readAsBytesSync();
-    await (FontLoader(
-      family,
-    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    final bytes = await readPackageBytes(
+      'test/assets/fonts/TenaliRamakrishna-Regular.ttf',
+    );
+    await (FontLoader(family)..addFont(Future.value(bytes))).load();
   });
 
   Widget app(Widget child) => MaterialApp(

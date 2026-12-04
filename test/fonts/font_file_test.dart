@@ -1,21 +1,21 @@
-// Reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monet_ui/monet_ui.dart';
 
-ByteData _tenali() => ByteData.sublistView(
-  File('test/assets/fonts/TenaliRamakrishna-Regular.ttf').readAsBytesSync(),
-);
+import '../helpers/package_file.dart';
 
 /// docs/design/ADR_fonts_in_monet_ui.md in telosnex, D2 and I4.
 void main() {
+  late final ByteData tenali;
+  setUpAll(
+    () async => tenali = await readPackageBytes(
+      'test/assets/fonts/TenaliRamakrishna-Regular.ttf',
+    ),
+  );
+
   test('reads the facts of a font file', () {
-    final font = _tenali();
+    final font = tenali;
     expect(unitsPerEm(font), 750);
     expect(fontOutlines(font), FontOutlines.trueType);
     expect(colorTables(font), isEmpty);
@@ -24,7 +24,7 @@ void main() {
   });
 
   test('I4: a family with Latin ink data has A-Z and a-z in its cmap', () {
-    final codePoints = cmapCodePoints(_tenali());
+    final codePoints = cmapCodePoints(tenali);
     expect(hasLatinLetters(codePoints), isTrue);
     expect(latinInkForFontFamily('Tenali Ramakrishna'), isNotNull);
     // Telugu too.

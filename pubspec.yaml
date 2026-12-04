@@ -42,5 +42,6 @@ dev_dependencies:
   test: ^1.26.3
   matcher: ^0.12.16
   perf_tester: ^1.0.0
+  web: ^1.1.2
 
 flutter:

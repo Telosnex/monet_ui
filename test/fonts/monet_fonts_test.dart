@@ -1,20 +1,22 @@
-// Reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
-import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monet_ui/monet_ui.dart';
 
+import '../helpers/package_file.dart';
+import '../helpers/real_fonts.dart';
+
 /// docs/design/ADR_fonts_in_monet_ui.md in telosnex, D5.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  useRealFonts();
 
-  final tenali = ByteData.sublistView(
-    File('test/assets/fonts/TenaliRamakrishna-Regular.ttf').readAsBytesSync(),
+  late final ByteData tenali;
+  setUpAll(
+    () async => tenali = await readPackageBytes(
+      'test/assets/fonts/TenaliRamakrishna-Regular.ttf',
+    ),
   );
 
   test('install returns the line metrics patch', () {

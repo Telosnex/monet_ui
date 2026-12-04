@@ -1,9 +1,3 @@
-// Reads files (dart:io): the VM only.
-@TestOn('vm')
-library;
-
-import 'dart:io';
-
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,13 +5,20 @@ import 'package:material_ui/material_ui.dart'
     show Brightness, TextTheme, Typography;
 import 'package:monet_ui/monet_ui.dart';
 
+import '../helpers/package_file.dart';
+import '../helpers/real_fonts.dart';
+
 const _kTenali = 'Tenali Ramakrishna';
 
 /// docs/design/ADR_font_size_adjust.md in telosnex.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final tenali = ByteData.sublistView(
-    File('test/assets/fonts/TenaliRamakrishna-Regular.ttf').readAsBytesSync(),
+  useRealFonts();
+  late final ByteData tenali;
+  setUpAll(
+    () async => tenali = await readPackageBytes(
+      'test/assets/fonts/TenaliRamakrishna-Regular.ttf',
+    ),
   );
   final scale = rasterVisualHeightScaleForFontFamily(_kTenali);
 
