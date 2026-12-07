@@ -1,3 +1,25 @@
+## 1.8.1
+
+Fixes for cache keys that were the same for every value in release builds.
+Release builds remove `toString` from `dart:ui` and `package:flutter`, so
+text such as `'$color'` is "Instance of 'Color'" for every color. Debug
+builds and tests show the values, so the problems were in release only.
+
+- `SvgAsset`: color substitutions shared one cache entry, so a variant kept
+  the colors of the first variant loaded. For example, after a theme change
+  a picture kept the old theme's colors. The cache key is now
+  `SvgAssetCacheKey`, which compares the asset, brightness, substitutions in
+  order, and color filter with `==`. New `SvgAsset.cacheKeyFor(brightness)`.
+- `SvgAsset.debugPutCacheEntry` and `debugCacheContainsKey` take an
+  `SvgAssetCacheKey` instead of a `String`. Use
+  `SvgAsset(...).cacheKeyFor(brightness)` to make one.
+- `safeColorsFromColor` (used by `IconChevronPill`): colors with the same
+  tone and contrast shared one palette. The key now uses the color's ARGB
+  value.
+- `Paragrapher`: styles that differed only in font weight, font features, or
+  font variations shared one cached layout. The signature now uses their
+  values.
+
 ## 1.8.0
 
 Text centring next to icons, with one setting in every widget (ADR 039 in

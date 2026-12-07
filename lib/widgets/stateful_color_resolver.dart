@@ -51,8 +51,10 @@ Palette safeColorsFromColor({
   required double backgroundTone,
   required double contrast,
 }) {
+  // Not '$color': release builds remove Color.toString, so every color
+  // would share one key and get the first color's palette.
   final cacheKey =
-      '$color:${backgroundTone.round()}:${(contrast * 100).round()}';
+      '${color.toARGB32()}:${backgroundTone.round()}:${(contrast * 100).round()}';
   final cached = _safeColorsCache[cacheKey];
   if (cached != null) {
     return cached;

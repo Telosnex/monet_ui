@@ -754,11 +754,14 @@ void _writeInlineSpanMetricSignature(StringBuffer buffer, InlineSpan span) {
   }
 }
 
+// Write values, not dart:ui objects: release builds remove toString from
+// FontWeight, FontFeature, and FontVariation, so their text is the same for
+// every value ("Instance of 'FontWeight'").
 void _writeTextStyleMetricSignature(StringBuffer buffer, TextStyle? style) {
   buffer
     ..write(style?.fontSize)
     ..write('|')
-    ..write(style?.fontWeight)
+    ..write(style?.fontWeight?.value)
     ..write('|')
     ..write(style?.fontStyle)
     ..write('|')
@@ -776,9 +779,9 @@ void _writeTextStyleMetricSignature(StringBuffer buffer, TextStyle? style) {
     ..write('|')
     ..write(style?.textBaseline)
     ..write('|')
-    ..write(style?.fontFeatures)
+    ..write(style?.fontFeatures?.map((f) => '${f.feature}=${f.value}'))
     ..write('|')
-    ..write(style?.fontVariations)
+    ..write(style?.fontVariations?.map((v) => '${v.axis}=${v.value}'))
     ..write('|')
     ..write(style?.locale);
 }

@@ -18,7 +18,7 @@ class SvgAsset extends HookWidget with UiLoggy {
   // seemed laggy. It turned out LLMs section in AI Controls was rebuilding
   // when it changed, and 10 was just short enough that ~4 local models had
   // SVGs that weren't in cache.
-  static final LruCache _assetCache = LruCache<String, _AssetData>(
+  static final _assetCache = LruCache<SvgAssetCacheKey, _AssetData>(
     capacity: 20,
   );
 
@@ -30,7 +30,7 @@ class SvgAsset extends HookWidget with UiLoggy {
 
   @visibleForTesting
   static void debugPutCacheEntry({
-    required String key,
+    required SvgAssetCacheKey key,
     required Uint8List bytes,
     required double naturalWidth,
     required double naturalHeight,
@@ -44,7 +44,8 @@ class SvgAsset extends HookWidget with UiLoggy {
   }
 
   @visibleForTesting
-  static bool debugCacheContainsKey(String key) => _assetCache.containsKey(key);
+  static bool debugCacheContainsKey(SvgAssetCacheKey key) =>
+      _assetCache.containsKey(key);
 
   final String asset;
   final String? string;
@@ -103,17 +104,7 @@ class SvgAsset extends HookWidget with UiLoggy {
     var result = svgString;
 
     substitutions!.forEach((from, rawTo) {
-      // Convert replacement into a CSS-compatible colour string
-      String to;
-      if (rawTo is Color) {
-        // ARGB to RRGGBB (#AARRGGBB is not universally supported by SVG)
-        // Ignore alpha – SVG uses separate opacity; we only take RGB so that
-        // we always end up with 7-char string like #RRGGBB
-        final rgb = rawTo.argb & 0x00FFFFFF;
-        to = '#${rgb.toRadixString(16).padLeft(6, '0')}';
-      } else {
-        to = rawTo!.toString();
-      }
+      final to = _substitutionText(rawTo);
 
       // Smart handling for 'black' - replace common black representations
       if (from.toLowerCase() == 'black') {
@@ -140,6 +131,20 @@ class SvgAsset extends HookWidget with UiLoggy {
     return result;
   }
 
+  /// The text that replaces a substitution's key in the SVG source.
+  ///
+  /// Do not use `Color.toString()`: release builds remove `toString` from
+  /// `dart:ui`, so every color is "Instance of 'Color'".
+  static String _substitutionText(Object? value) {
+    if (value is Color) {
+      // ARGB to RRGGBB (#AARRGGBB is not universally supported by SVG).
+      // Ignore alpha: SVG uses separate opacity.
+      final rgb = value.argb & 0x00FFFFFF;
+      return '#${rgb.toRadixString(16).padLeft(6, '0')}';
+    }
+    return value.toString();
+  }
+
   @visibleForTesting
   String debugApplySubstitutions(String svgString) =>
       _applySubstitutions(svgString);
@@ -148,25 +153,20 @@ class SvgAsset extends HookWidget with UiLoggy {
   Widget debugBuildWithVectorGraphics(Future<String>? processedStringFuture) =>
       _buildWithVectorGraphics(processedStringFuture);
 
-  String get _substitutionsKey =>
-      substitutions == null || substitutions!.isEmpty
-      ? 'no-substitutions'
-      : substitutions!.entries
-            .map((entry) => '${entry.key}:${entry.value}')
-            .join('|');
-
-  String get _colorFilterKey =>
-      colorFilter == null ? 'no-color-filter' : '$colorFilter';
-
-  String _variantKey(Brightness brightness) =>
-      '$asset:$brightness:$_substitutionsKey:$_colorFilterKey';
+  /// The cache key of this widget's picture at [brightness].
+  SvgAssetCacheKey cacheKeyFor(Brightness brightness) => SvgAssetCacheKey(
+    asset: asset,
+    brightness: brightness,
+    substitutions: substitutions,
+    colorFilter: colorFilter,
+  );
 
   @override
   Widget build(BuildContext context) {
     // Create cache key that includes substitutions, color filter, and theme
     // brightness to avoid visual variants leaking into other SvgAsset callers.
     final brightness = Theme.brightnessOf(context);
-    final cacheKey = _variantKey(brightness);
+    final cacheKey = cacheKeyFor(brightness);
 
     final cachedData = string == null ? _assetCache[cacheKey] : null;
     final requestGeneration = useRef(0);
@@ -295,7 +295,7 @@ class SvgAsset extends HookWidget with UiLoggy {
           (substitutions == null || substitutions!.isEmpty) &&
           colorFilter == null;
       if (placeholder == null && isPlainAssetVariant) {
-        final baseKey = '$asset:$brightness:no-substitutions:no-color-filter';
+        final baseKey = SvgAssetCacheKey(asset: asset, brightness: brightness);
         placeholder = _assetCache[baseKey];
       }
 
@@ -329,7 +329,11 @@ class SvgAsset extends HookWidget with UiLoggy {
   }
 
   // Helper method to build SVG from cached data
-  Widget _buildSvgFromData(_AssetData data, double scale, String cacheKey) {
+  Widget _buildSvgFromData(
+    _AssetData data,
+    double scale,
+    SvgAssetCacheKey cacheKey,
+  ) {
     // Calculate dimensions
     double? finalWidth;
     double? finalHeight;
@@ -374,7 +378,7 @@ class SvgAsset extends HookWidget with UiLoggy {
   Widget _buildWithVectorGraphics(Future<String>? processedStringFuture) {
     // Create cache key that includes substitutions and color filter to avoid
     // visual variants leaking into other SvgAsset callers.
-    final cacheKey = _variantKey(.light);
+    final cacheKey = cacheKeyFor(.light);
 
     // Create appropriate loader
     BytesLoader loader;
@@ -458,6 +462,59 @@ class SvgAsset extends HookWidget with UiLoggy {
       colorFilter: colorFilter,
     );
   }
+}
+
+/// Identifies one drawn variant of an SVG asset in [SvgAsset]'s cache.
+///
+/// Compares the values themselves, never their text. Release builds remove
+/// `toString` from `dart:ui` and `package:flutter`, so text such as
+/// `'$color'` or `'$colorFilter'` is the same for every value, and different
+/// variants would share one entry.
+@immutable
+class SvgAssetCacheKey {
+  SvgAssetCacheKey({
+    required this.asset,
+    required this.brightness,
+    Map<String, Object?>? substitutions,
+    this.colorFilter,
+  }) : _substitutions = List.unmodifiable(
+         // Keep order: substitutions apply in order, so it can change the
+         // result.
+         (substitutions ?? const <String, Object?>{}).entries.expand(
+           (entry) => [entry.key, entry.value],
+         ),
+       );
+
+  final String asset;
+  final Brightness brightness;
+  final ui.ColorFilter? colorFilter;
+
+  /// Substitution keys and values, alternating, in map order.
+  final List<Object?> _substitutions;
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! SvgAssetCacheKey ||
+        other.asset != asset ||
+        other.brightness != brightness ||
+        other.colorFilter != colorFilter ||
+        other._substitutions.length != _substitutions.length) {
+      return false;
+    }
+    for (var i = 0; i < _substitutions.length; i++) {
+      if (other._substitutions[i] != _substitutions[i]) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    asset,
+    brightness,
+    colorFilter,
+    Object.hashAll(_substitutions),
+  );
 }
 
 class _AssetData {
