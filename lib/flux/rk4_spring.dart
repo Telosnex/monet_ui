@@ -13,6 +13,7 @@
 
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/physics.dart';
 
 import 'package:monet_ui/flux/sim.dart';
@@ -209,6 +210,13 @@ class RK4SpringSim extends Sim<double> {
   /// Number of canonical steps committed to [_spring].
   int _committedStep = 0;
 
+  /// Number of [RK4Spring.elapseTime] calls this simulation has made. Each
+  /// call is at most one RK4 step. Tests use this count to check how much
+  /// integration a query does, without timing it.
+  @visibleForTesting
+  int get debugIntegrationSteps => _debugIntegrationSteps;
+  int _debugIntegrationSteps = 0;
+
   double? _sampleTime;
   double _sampleValue = 0.0;
   double _sampleVelocity = 0.0;
@@ -260,6 +268,7 @@ class RK4SpringSim extends Sim<double> {
     if (!_spring.isDone) {
       while (_committedStep < targetStep) {
         _spring.elapseTime(_stepSize);
+        _debugIntegrationSteps++;
         _committedStep++;
         if (_spring.isDone) break;
       }
@@ -272,6 +281,7 @@ class RK4SpringSim extends Sim<double> {
       final sampled = RK4Spring(initValue: _spring.value, desc: _spring.desc);
       _copyState(_spring, sampled);
       sampled.elapseTime(remainder);
+      _debugIntegrationSteps++;
       _sampleValue = sampled.value;
       _sampleVelocity = sampled.velocity;
       _sampleDone = sampled.isDone;

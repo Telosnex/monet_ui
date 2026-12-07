@@ -4,38 +4,53 @@ import 'package:monet_ui/flux/rk4_spring.dart';
 void main() {
   test('monotonic queries step only the elapsed delta', () {
     // AnimatedMonetTheme asks value/velocity/isDone for every channel on every
-    // frame. Once sampled at a large absolute time, the next frame must cost
-    // only one frame's delta -- not replay the entire simulation from t=0.
-    const elapsed = 5.0;
+    // frame. Each frame must integrate only that frame's delta -- not replay
+    // the simulation from t=0. This counts RK4 steps instead of timing them,
+    // so a slow CI runner cannot fail it.
     const frame = 1 / 60;
-    const samples = 20;
+    final sim = RK4SpringSim(start: 0, end: 100);
 
-    final baseline = Stopwatch()..start();
-    for (var i = 0; i < samples; i++) {
-      RK4SpringSim(start: 0, end: 100).value(elapsed);
-    }
-    baseline.stop();
-
-    final sims = List.generate(
-      samples,
-      (_) => RK4SpringSim(start: 0, end: 100)..value(elapsed),
-    );
-    final nextFrame = Stopwatch()..start();
-    for (final sim in sims) {
+    // Irregular start time: each frame commits at most one full grid step
+    // and evaluates at most one fractional step.
+    var time = 0.0071;
+    sim.value(time);
+    var sawMoving = false;
+    var sawSettled = false;
+    for (var i = 0; i < 120; i++) {
+      final wasSettled = sim.isDone(time);
+      time += frame;
+      final before = sim.debugIntegrationSteps;
       sim
-        ..value(elapsed + frame)
-        ..velocity(elapsed + frame)
-        ..isDone(elapsed + frame);
+        ..value(time)
+        ..velocity(time)
+        ..isDone(time);
+      final steps = sim.debugIntegrationSteps - before;
+      if (wasSettled) {
+        sawSettled = true;
+        expect(steps, 0, reason: 'a settled spring needs no steps at t=$time');
+      } else {
+        sawMoving = true;
+        expect(
+          steps,
+          inInclusiveRange(1, 2),
+          reason: 'one frame at t=$time must not replay the simulation',
+        );
+      }
     }
-    nextFrame.stop();
+    expect(sawMoving, isTrue);
+    expect(sawSettled, isTrue);
+  });
 
-    expect(
-      nextFrame.elapsedMicroseconds,
-      lessThan(baseline.elapsedMicroseconds ~/ 5),
-      reason:
-          'the next frame should integrate only its delta; replaying five '
-          'seconds for each query stalls multi-channel theme animation',
-    );
+  test('a large first query integrates only until the spring settles', () {
+    final sim = RK4SpringSim(start: 0, end: 100)..value(5.0);
+    final settleSteps = sim.debugIntegrationSteps;
+    expect(settleSteps, lessThan(5.0 * 60));
+
+    sim
+      ..value(5.0 + 1 / 60)
+      ..velocity(5.0 + 1 / 60)
+      ..isDone(5.0 + 1 / 60);
+    expect(sim.debugIntegrationSteps, settleSteps);
   });
 
   test('position and velocity do not depend on sampling cadence', () {
