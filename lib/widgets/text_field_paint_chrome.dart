@@ -11,10 +11,16 @@ class TextFieldPaintColors {
     required this.border,
     required this.focusedBorder,
     required this.fill,
-  });
+    Color? hint,
+  }) : hint = hint ?? content;
 
-  /// Input text + hint text color.
+  /// The color of the input text, and of other text in the field, such as a
+  /// label.
   final Color content;
+
+  /// The color of the hint inside [TextFieldPaintHint]. Defaults to
+  /// [content].
+  final Color hint;
   final Color cursor;
   final Color border;
   final Color focusedBorder;
@@ -23,6 +29,23 @@ class TextFieldPaintColors {
   /// transparent in paint-driven mode).
   final Color fill;
 }
+
+/// Marks the hint of a paint-driven text field, so that
+/// [TextFieldPaintChrome] paints its text in [TextFieldPaintColors.hint]
+/// instead of [TextFieldPaintColors.content].
+///
+/// `TFID.get` with `paintDrivenChrome` wraps its hint in one.
+class TextFieldPaintHint extends SingleChildRenderObjectWidget {
+  const TextFieldPaintHint({super.key, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      RenderTextFieldPaintHint();
+}
+
+/// The render object of [TextFieldPaintHint]. It changes nothing; the chrome
+/// looks for it.
+class RenderTextFieldPaintHint extends RenderProxyBox {}
 
 /// Paint-bus chrome for a [TextField]: delivers all animated colors at
 /// paint/render time so wallpaper theme motion causes ZERO widget rebuilds.
@@ -36,7 +59,8 @@ class TextFieldPaintColors {
 ///  * The themed border is painted here, over the child, with the current
 ///    palette + focus state. The child's own InputDecoration must use
 ///    transparent borders of matching widths (see TFID paintDrivenChrome).
-///  * Input text, hint text and cursor are recolored at the RENDER level:
+///  * Input text, hint text and cursor are recolored at the RENDER level
+///    (text inside a [TextFieldPaintHint] takes the hint color):
 ///    [RenderEditable.text], [RenderEditable.cursorColor] and
 ///    [RenderParagraph.text] are public mutable properties, and
 ///    [TextSpan.compareTo] reports color-only changes as
@@ -126,6 +150,7 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
   /// Last content color applied to descendants; skips the subtree walk while
   /// the bus ticks but colors are stable (i.e. most of the time).
   Color? _appliedContent;
+  Color? _appliedHint;
   Color? _appliedCursor;
 
   @override
@@ -149,7 +174,9 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
   void _onTick() {
     if (!attached) return;
     final colors = resolveColors();
-    if (colors.content != _appliedContent || colors.cursor != _appliedCursor) {
+    if (colors.content != _appliedContent ||
+        colors.hint != _appliedHint ||
+        colors.cursor != _appliedCursor) {
       _recolorDescendants(colors);
     }
     markNeedsPaint();
@@ -173,8 +200,12 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
     bool differs(Color? onScreen, Color expected) =>
         onScreen != null && onScreen != expected;
     var mismatch = false;
-    void visit(RenderObject node) {
+    void visit(RenderObject node, {required bool hint}) {
       if (mismatch) return;
+      if (node is RenderTextFieldPaintHint) {
+        node.visitChildren((child) => visit(child, hint: true));
+        return;
+      }
       if (node is RenderEditable) {
         final span = node.text;
         mismatch =
@@ -185,13 +216,14 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
       if (node is RenderParagraph) {
         final span = node.text;
         mismatch =
-            span is TextSpan && differs(span.style?.color, colors.content);
+            span is TextSpan &&
+            differs(span.style?.color, hint ? colors.hint : colors.content);
         return;
       }
-      node.visitChildren(visit);
+      node.visitChildren((child) => visit(child, hint: hint));
     }
 
-    visitChildren(visit);
+    visitChildren((child) => visit(child, hint: false));
     if (!mismatch) return;
     _repairScheduled = true;
     SchedulerBinding.instance.addPostFrameCallback((_) {
@@ -207,8 +239,13 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
   /// relayout, no rebuild.
   void _recolorDescendants(TextFieldPaintColors colors) {
     _appliedContent = colors.content;
+    _appliedHint = colors.hint;
     _appliedCursor = colors.cursor;
-    void visit(RenderObject node) {
+    void visit(RenderObject node, {required bool hint}) {
+      if (node is RenderTextFieldPaintHint) {
+        node.visitChildren((child) => visit(child, hint: true));
+        return;
+      }
       if (node is RenderEditable) {
         node.cursorColor = colors.cursor;
         final span = node.text;
@@ -218,13 +255,13 @@ class RenderTextFieldPaintChrome extends RenderProxyBox {
         return; // Nothing color-bearing below a RenderEditable.
       }
       if (node is RenderParagraph) {
-        node.text = _recolored(node.text, colors.content);
+        node.text = _recolored(node.text, hint ? colors.hint : colors.content);
         return;
       }
-      node.visitChildren(visit);
+      node.visitChildren((child) => visit(child, hint: hint));
     }
 
-    visitChildren(visit);
+    visitChildren((child) => visit(child, hint: false));
   }
 
   static InlineSpan _recolored(InlineSpan span, Color color) {

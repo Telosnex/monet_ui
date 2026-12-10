@@ -1,9 +1,11 @@
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:monet_ui/theming/palette.dart';
+import 'package:monet_ui/widgets/monet_text_field.dart';
 import 'package:monet_ui/widgets/text_field_entry_type.dart';
 
-/// Auto-save `TextField` that
+/// Auto-save [MonetTextField] that
 /// 1. Streams *every* keystroke to [onTextChanged] **while the field has focus**
 /// 2. Updates its own `TextEditingController` from [externalText] **only when it
 ///    is *not* focused** (preventing the cursor-jump issue)
@@ -20,7 +22,16 @@ class AutoSaveTextField extends HookWidget {
     required this.onTextChanged,
     this.focusNode,
     this.controller,
-    this.decoration = const InputDecoration(),
+    this.palette,
+    this.labelText,
+    this.hintText,
+    this.errorText,
+    this.suffix,
+    @Deprecated(
+      'Use palette, labelText, hintText, errorText, and suffix. '
+      'Removed in monet_ui 2.0.',
+    )
+    this.decoration,
     this.readOnly = false,
     this.style,
     this.minLines,
@@ -48,7 +59,16 @@ class AutoSaveTextField extends HookWidget {
   /// Provide your own [TextEditingController] if other widgets need it.
   final TextEditingController? controller;
 
-  final InputDecoration decoration;
+  /// The colors. Null uses the theme's primary palette.
+  final Palette? palette;
+  final String? labelText;
+  final String? hintText;
+  final String? errorText;
+  final Widget? suffix;
+
+  /// A field with a decoration is a plain [TextField], as before monet_ui
+  /// 1.9.0. Without one, it is a [MonetTextField].
+  final InputDecoration? decoration;
   final TextStyle? style;
   final int? maxLines;
   final int? minLines;
@@ -92,6 +112,33 @@ class AutoSaveTextField extends HookWidget {
       return null;
     }, [externalText, effectiveFocusNode.hasFocus]);
 
+    void submitted(String value) {
+      // Publish before submission consumes or clears the draft.
+      onTextChanged(value);
+      onSubmitted?.call(value);
+    }
+
+    // ignore: deprecated_member_use_from_same_package
+    final decoration = this.decoration;
+    if (decoration == null) {
+      return MonetTextField(
+        controller: effectiveController,
+        focusNode: effectiveFocusNode,
+        palette: palette,
+        labelText: labelText,
+        hintText: hintText,
+        errorText: errorText,
+        suffix: suffix,
+        entryType: entryType,
+        style: style,
+        minLines: minLines,
+        maxLines: maxLines,
+        scrollPhysics: scrollPhysics,
+        onTapOutside: onTapOutside,
+        onSubmitted: submitted,
+        readOnly: readOnly,
+      );
+    }
     return TextField(
       controller: effectiveController,
       focusNode: effectiveFocusNode,
@@ -103,11 +150,7 @@ class AutoSaveTextField extends HookWidget {
       maxLines: maxLines,
       scrollPhysics: scrollPhysics,
       onTapOutside: onTapOutside,
-      onSubmitted: (value) {
-        // Publish before submission consumes or clears the draft.
-        onTextChanged(value);
-        onSubmitted?.call(value);
-      },
+      onSubmitted: submitted,
       readOnly: readOnly,
     );
   }

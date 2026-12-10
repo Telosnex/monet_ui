@@ -1,3 +1,37 @@
+## 1.9.0
+
+`MonetTextField`: one text field for apps, with the same look everywhere.
+Moved from telosnex.
+
+- New `MonetTextField` (`widgets/monet_text_field.dart`). It wraps
+  `TextField` with `TFID.get` and takes label, hint, helper, and error text.
+  Its hint is `backgroundFill`, so it looks different from typed text.
+  Options: `obscure` (one show/hide button; the text hides again when the
+  field becomes empty), `clearable` (one clear button), `exactText` (no
+  autocorrect, suggestions, smart dashes or quotes, or keyboard learning),
+  `livePalette` (colors that change every frame, through
+  `TextFieldPaintChrome`), `initialValue`, `prefixText`, `suffixText`,
+  `textAlign`, and `scrollPhysics`.
+- `TextFieldPaintColors` has a `hint` color. It defaults to `content`, so
+  other callers do not change. New `TextFieldPaintHint` marks the hint;
+  `TextFieldPaintChrome` paints text inside it in the hint color.
+  `TFID.get` with `paintDrivenChrome` wraps its hint in one.
+- `TFID.get` takes `labelText`.
+- `TFID.getMultiline` is deprecated. Multiline fields look like single-line
+  fields: use `TFID.get`.
+- `TextFieldRow` and `AutoSaveTextField` are built on `MonetTextField`.
+  `AutoSaveTextField` takes `palette`, `labelText`, `hintText`, `errorText`,
+  and `suffix`. Its `decoration` is deprecated; a field with a decoration is
+  a plain `TextField`, as before.
+- `TextFieldEntryType.text` now has autocorrect on. Before, it was the same
+  as `textNoAutocorrect`, so every `TextFieldRow` and `AutoSaveTextField`
+  had autocorrect off. Fields with keys, IDs, or commands must set
+  `textNoAutocorrect`. The key and value fields of `KeyValueTextField` do.
+- The theme's `inputDecorationTheme` has the TFID borders: 1 px
+  `backgroundBorder`, and 2 px `text` when focused. Before, it was 2 px
+  `fill` and 3 px `text`. Its hint is `backgroundFill`, not `text`.
+- New `MonetIcons.clear`, `MonetIcons.show`, and `MonetIcons.hide`.
+
 ## 1.8.1
 
 Fixes for cache keys that were the same for every value in release builds.

@@ -4,6 +4,7 @@ import 'package:monet_ui/theming/palette.dart';
 import 'package:monet_ui/widgets/icon_size.dart';
 import 'package:monet_ui/widgets/monet_icon.dart';
 import 'package:monet_ui/widgets/padding.dart';
+import 'package:monet_ui/widgets/text_field_paint_chrome.dart';
 import 'package:pixel_snap_fork/material.dart';
 
 class TFID {
@@ -32,6 +33,7 @@ class TFID {
   static InputDecoration get(
     BuildContext context,
     Palette colors, {
+    String? labelText,
     String? hintText,
     IconData? prefixIconData,
     TextStyle? hintStyle,
@@ -39,10 +41,9 @@ class TFID {
     // When true, all borders are transparent (widths preserved): the border
     // is painted per-tick by TextFieldPaintChrome instead.
     bool paintDrivenChrome = false,
-    // Live hint widget (takes precedence over hintText/hintStyle). Used by
-    // paint-bus fields: the decorator rebuilds the hint on its own schedule
-    // with whatever style it was built with, overwriting render-level
-    // recolors — so the hint itself must subscribe to the bus.
+    // A hint widget. It takes the place of hintText. With paintDrivenChrome,
+    // TextFieldPaintChrome paints a hint in TextFieldPaintColors.hint; a
+    // hintText is wrapped for it here.
     Widget? hint,
   }) {
     final shapes = MonetTheme.shapesOf(context);
@@ -56,9 +57,20 @@ class TFID {
         fillColor: Colors.transparent,
         hoverColor: Colors.transparent,
         focusColor: Colors.transparent,
-        hint: hint,
-        hintText: hint == null ? hintText : null,
-        hintStyle: hint == null ? hintStyle : null,
+        labelText: labelText,
+        hint: TextFieldPaintHint(
+          child:
+              hint ??
+              (hintText == null
+                  ? const SizedBox.shrink()
+                  : Text(
+                      hintText,
+                      style: hintStyle,
+                      overflow: .ellipsis,
+                      maxLines: 1,
+                    )),
+        ),
+        hintStyle: hintStyle,
         contentPadding: const .symmetric(
           vertical: kVerticalPadding,
           horizontal: HorizontalPadding.amount,
@@ -89,7 +101,9 @@ class TFID {
       fillColor: colors.background,
       hoverColor: Colors.transparent,
       focusColor: colors.background,
-      hintText: hintText,
+      labelText: labelText,
+      hint: hint,
+      hintText: hint == null ? hintText : null,
       hintStyle: hintStyle,
       contentPadding: const .symmetric(
         vertical: kVerticalPadding,
@@ -112,6 +126,11 @@ class TFID {
     );
   }
 
+  /// Multiline fields look like single-line fields, so use [get].
+  @Deprecated(
+    'Use TFID.get. Multiline fields look like single-line fields. '
+    'Removed in monet_ui 2.0.',
+  )
   static InputDecoration getMultiline(
     BuildContext context,
     Palette colors, {

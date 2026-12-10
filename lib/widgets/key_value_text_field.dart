@@ -12,7 +12,6 @@ import 'package:monet_ui/widgets/monet_tooltip_icon.dart';
 import 'package:monet_ui/widgets/padding.dart';
 import 'package:monet_ui/widgets/screen_breakpoints.dart';
 import 'package:monet_ui/widgets/semantic_colors.dart';
-import 'package:monet_ui/widgets/text_field_input_decoration.dart';
 import 'package:monet_ui/widgets/theme_selection.dart';
 
 /// A robust key/value text field component for editing `Map<String, String>` pairs.
@@ -288,18 +287,10 @@ class KeyValueTextField extends HookWidget {
                 externalText: currentKeyValue,
                 onTextChanged: handleKeyChanged,
                 focusNode: keyFocusNode,
-                decoration: TFID
-                    .get(context, effectiveColors)
-                    .copyWith(
-                      hintText: keyHint,
-                      errorText: keyError,
-                      contentPadding: const .symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ),
+                palette: effectiveColors,
+                hintText: keyHint,
+                errorText: keyError,
                 style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                  color: effectiveColors.backgroundText,
                   fontFeatures: [const FontFeature.tabularFigures()],
                 ),
                 readOnly: readOnly,
@@ -311,22 +302,16 @@ class KeyValueTextField extends HookWidget {
             HorizontalPadding(),
             Expanded(
               child: AutoSaveTextField(
+                // HTTP headers and environment variables stay as typed.
+                entryType: .textNoAutocorrect,
                 externalText: currentValueValue,
                 onTextChanged: handleValueChanged,
                 focusNode: valueFocusNode,
-                decoration: TFID
-                    .get(context, effectiveColors)
-                    .copyWith(
-                      hintText: valueHint,
-                      errorText: valueError,
-                      suffixIcon: suffixIcon,
-                      contentPadding: const .symmetric(
-                        horizontal: 12,
-                        vertical: 12,
-                      ),
-                    ),
+                palette: effectiveColors,
+                hintText: valueHint,
+                errorText: valueError,
+                suffix: suffixIcon,
                 style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-                  color: effectiveColors.backgroundText,
                   fontFeatures: [const FontFeature.tabularFigures()],
                 ),
                 readOnly: readOnly,
@@ -368,20 +353,16 @@ class KeyValueTextField extends HookWidget {
           VerticalPaddingHalf(),
         ],
         AutoSaveTextField(
+          // HTTP headers and environment variables stay as typed.
+          entryType: .textNoAutocorrect,
           externalText: currentKeyValue,
           onTextChanged: handleKeyChanged,
           focusNode: keyFocusNode,
-          decoration: TFID
-              .get(context, effectiveColors)
-              .copyWith(
-                hintText: keyHint,
-                errorText: keyError,
-                contentPadding: const .symmetric(horizontal: 12, vertical: 12),
-              ),
-          style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: effectiveColors.backgroundText,
-            fontFeatures: [const FontFeature.tabularFigures()],
-          ),
+          palette: effectiveColors,
+          hintText: keyHint,
+          errorText: keyError,
+          style: Theme.of(context).textTheme.bodyLarge!
+              .copyWith(fontFeatures: [const FontFeature.tabularFigures()]),
           readOnly: readOnly,
           onSubmitted: (_) {
             valueFocusNode.requestFocus();
@@ -401,21 +382,17 @@ class KeyValueTextField extends HookWidget {
           VerticalPaddingHalf(),
         ],
         AutoSaveTextField(
+          // HTTP headers and environment variables stay as typed.
+          entryType: .textNoAutocorrect,
           externalText: currentValueValue,
           onTextChanged: handleValueChanged,
           focusNode: valueFocusNode,
-          decoration: TFID
-              .get(context, effectiveColors)
-              .copyWith(
-                hintText: valueHint,
-                errorText: valueError,
-                suffixIcon: suffixIcon,
-                contentPadding: const .symmetric(horizontal: 12, vertical: 12),
-              ),
-          style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-            color: effectiveColors.backgroundText,
-            fontFeatures: [const FontFeature.tabularFigures()],
-          ),
+          palette: effectiveColors,
+          hintText: valueHint,
+          errorText: valueError,
+          suffix: suffixIcon,
+          style: Theme.of(context).textTheme.bodyLarge!
+              .copyWith(fontFeatures: [const FontFeature.tabularFigures()]),
           readOnly: readOnly,
           onSubmitted: (_) => handleSubmit(),
         ),

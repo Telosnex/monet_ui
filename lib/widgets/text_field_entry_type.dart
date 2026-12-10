@@ -1,7 +1,11 @@
 import 'package:pixel_snap_fork/material.dart';
 
 enum TextFieldEntryType {
-  text(isAutocorrectEnabled: false, keyboardType: null),
+  /// Prose, with autocorrect. Before monet_ui 1.9.0, autocorrect was off,
+  /// the same as [textNoAutocorrect].
+  text(isAutocorrectEnabled: true, keyboardType: null),
+
+  /// Text that must stay as typed, such as a key, ID, or command.
   textNoAutocorrect(isAutocorrectEnabled: false, keyboardType: null),
   url(isAutocorrectEnabled: false, keyboardType: .url),
   integer(

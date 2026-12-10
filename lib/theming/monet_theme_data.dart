@@ -1602,12 +1602,13 @@ class MonetThemeData {
     TextDirection textDirection = TextDirection.ltr,
   ]) {
     shapes ??= _defaultShapes;
+    // The same borders as TFID.get, so a field without TFID matches.
     final border = shapes.inputBorder(
-      borderSide: BorderSide(width: 2, color: colors.fill),
+      borderSide: BorderSide(width: 1, color: colors.backgroundBorder),
       textDirection: textDirection,
     );
     final focusedBorder = shapes.inputBorder(
-      borderSide: BorderSide(width: 3, color: colors.text),
+      borderSide: BorderSide(width: 2, color: colors.text),
       textDirection: textDirection,
     );
     return InputDecorationTheme(
@@ -1618,7 +1619,8 @@ class MonetThemeData {
       border: border,
       focusedBorder: focusedBorder,
       enabledBorder: border,
-      hintStyle: textTheme.labelLarge!.copyWith(color: colors.text),
+      // A hint must look different from typed text.
+      hintStyle: textTheme.labelLarge!.copyWith(color: colors.backgroundFill),
       helperStyle: textTheme.labelLarge!.copyWith(color: colors.text),
       labelStyle: textTheme.labelMedium!
           .copyWith(color: colors.text)

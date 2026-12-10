@@ -6,12 +6,11 @@ import 'package:monet_ui/theming/monet_theme.dart';
 import 'package:monet_ui/theming/palette.dart';
 import 'package:monet_ui/widgets/control_row_header.dart';
 import 'package:monet_ui/widgets/monet_handedness.dart';
+import 'package:monet_ui/widgets/monet_text_field.dart';
 import 'package:monet_ui/widgets/padding.dart';
 import 'package:monet_ui/widgets/screen_breakpoints.dart';
 import 'package:monet_ui/widgets/settings_row.dart';
 import 'package:monet_ui/widgets/text_field_entry_type.dart';
-import 'package:monet_ui/widgets/text_field_input_decoration.dart';
-import 'package:monet_ui/widgets/theme_selection.dart';
 import 'package:pixel_snap_fork/material.dart';
 
 class TextFieldRow extends HookWidget {
@@ -115,32 +114,24 @@ class TextFieldRow extends HookWidget {
 
     final isSmall =
         ScreenBreakpoints.isScreenSmallWidth(context) || forceSmallWidth;
-    final textField = ThemeSelection(
-      colors: colors,
-      child: TextField(
-        autocorrect: entryType.isAutocorrectEnabled,
-        keyboardType: entryType.keyboardType,
-        textInputAction: allowNewLines ? null : .done,
-        inputFormatters: allowNewLines
-            ? null
-            : [FilteringTextInputFormatter.deny(RegExp(r'[\r\n]'))],
-        key: textFieldKey,
-        decoration: TFID
-            .get(context, colors ?? MonetTheme.of(context).primary)
-            .copyWith(hintText: hintText, suffixIcon: suffixIcon),
-        minLines: 1,
-        maxLines: allowNewLines ? maxLines : 1,
-        readOnly: readOnly,
-        controller: controller,
-        focusNode: focusNode,
-        onSubmitted: onSubmitted ?? (_) => focusNode.unfocus(),
-        style: Theme.of(context).textTheme.bodyLarge!.copyWith(
-          fontFeatures: [const FontFeature.tabularFigures()],
-          color:
-              colors?.backgroundText ??
-              MonetTheme.of(context).primary.backgroundText,
-        ),
-      ),
+    final textField = MonetTextField(
+      key: textFieldKey,
+      palette: colors,
+      entryType: entryType,
+      textInputAction: allowNewLines ? null : .done,
+      inputFormatters: allowNewLines
+          ? null
+          : [FilteringTextInputFormatter.deny(RegExp(r'[\r\n]'))],
+      hintText: hintText,
+      suffix: suffixIcon,
+      minLines: 1,
+      maxLines: allowNewLines ? maxLines : 1,
+      readOnly: readOnly,
+      controller: controller,
+      focusNode: focusNode,
+      onSubmitted: onSubmitted ?? (_) => focusNode.unfocus(),
+      style: Theme.of(context).textTheme.bodyLarge!
+          .copyWith(fontFeatures: [const FontFeature.tabularFigures()]),
     );
     if (!showLabel) return textField;
     final handededness = MonetHandedness.of(context);

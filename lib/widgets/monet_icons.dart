@@ -33,4 +33,13 @@ abstract final class MonetIcons {
 
   /// Opens a tooltip or more information.
   static const info = Icons.info_outline;
+
+  /// Clears a text field.
+  static const clear = Icons.clear;
+
+  /// Shows hidden text, such as a password.
+  static const show = Icons.visibility;
+
+  /// Hides text, such as a password.
+  static const hide = Icons.visibility_off;
 }

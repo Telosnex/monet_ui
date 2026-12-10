@@ -223,4 +223,28 @@ void main() {
       const BorderRadius.only(topRight: Radius.circular(6)),
     );
   });
+
+  testWidgets('a field without TFID gets the TFID borders and hint color', (
+    tester,
+  ) async {
+    late BuildContext capturedContext;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) {
+            capturedContext = context;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final data = _theme();
+    final input = data.createThemeData(capturedContext).inputDecorationTheme;
+    final primary = data.primary;
+    expect(input.enabledBorder!.borderSide.width, 1);
+    expect(input.enabledBorder!.borderSide.color, primary.backgroundBorder);
+    expect(input.focusedBorder!.borderSide.width, 2);
+    expect(input.focusedBorder!.borderSide.color, primary.text);
+    expect(input.hintStyle!.color, primary.backgroundFill);
+  });
 }

@@ -9,8 +9,6 @@ import 'package:monet_ui/widgets/monet_icon.dart';
 import 'package:monet_ui/widgets/monet_icons.dart';
 import 'package:monet_ui/widgets/padding.dart';
 import 'package:monet_ui/widgets/semantic_colors.dart';
-import 'package:monet_ui/widgets/text_field_input_decoration.dart';
-import 'package:monet_ui/widgets/theme_selection.dart';
 
 /// A robust string list field component for editing `List<String>` values.
 ///
@@ -341,30 +339,20 @@ class _StringListItem extends HookWidget {
           const HorizontalPaddingHalf(),
         ],
         Expanded(
-          child: ThemeSelection(
-            colors: colors,
-            child: AutoSaveTextField(
-              externalText: text,
-              // At the time this was added, [StringListField] was used
-              // CLI arguments, which do not require autocorrect.
-              entryType: .textNoAutocorrect,
-              onTextChanged: handleTextChanged,
-              focusNode: focusNode,
-              decoration: TFID
-                  .get(context, colors, hintText: itemHint ?? 'Enter value')
-                  .copyWith(
-                    errorText: validationError.value,
-                    suffixIcon: suffixIcon,
-                    contentPadding: const .symmetric(
-                      horizontal: 12,
-                      vertical: 12,
-                    ),
-                  ),
-              style: Theme.of(context).textTheme.bodyLarge
-                  ?.copyWith(color: colors.backgroundText),
-              readOnly: onUpdate == null,
-              onSubmitted: onSubmitted != null ? (_) => onSubmitted!() : null,
-            ),
+          child: AutoSaveTextField(
+            externalText: text,
+            // At the time this was added, [StringListField] was used
+            // CLI arguments, which do not require autocorrect.
+            entryType: .textNoAutocorrect,
+            onTextChanged: handleTextChanged,
+            focusNode: focusNode,
+            palette: colors,
+            hintText: itemHint ?? 'Enter value',
+            errorText: validationError.value,
+            suffix: suffixIcon,
+            style: Theme.of(context).textTheme.bodyLarge,
+            readOnly: onUpdate == null,
+            onSubmitted: onSubmitted != null ? (_) => onSubmitted!() : null,
           ),
         ),
       ],
