@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 
 import 'package:loggy/loggy.dart';
 
+import 'package:monet_ui/widgets/raster_mask_image_budget.dart';
+
 /// How icons and text find their place on the device-pixel grid at paint.
 enum PaintPlacement {
   /// Read the full paint transform (`getTransformTo(null)`) at each paint.
@@ -141,6 +143,22 @@ class MonetPerfDebugSwitches {
   /// Log text-mask image rejections from the process-wide byte budget.
   static bool get logCachedTextImageBudget => false;
 
+  /// Log the raster image budgets of buttons and text: a stats line every 30
+  /// seconds for each budget (`[ButtonShadowImageBudget]`,
+  /// `[CachedTextImageBudget]`), and a line for each rejected image.
+  ///
+  /// Off by default. Unlike the other switches, an app can set this at run
+  /// time, in any build mode, for example to examine image memory on a
+  /// Raspberry Pi. A change starts or stops the timers of the live budgets.
+  static bool get logImageBudgets => _logImageBudgets;
+  static set logImageBudgets(bool value) {
+    if (value == _logImageBudgets) return;
+    _logImageBudgets = value;
+    RasterMaskImageBudget.syncTelemetryTimers();
+  }
+
+  static bool _logImageBudgets = false;
+
   /// Log the inherited-widget dependency list of list-tile leaf widgets
   /// (MonetRichText / MonetIcon / Material) whenever the framework
   /// rebuilds them. Used to answer "which InheritedWidget woke all 22 visible
@@ -243,7 +261,8 @@ class MonetPerfDebugSwitches {
       'wallpaperThemeAnimationLogWidgetId=$wallpaperThemeAnimationLogWidgetId, '
       'logPaintCacheReuse=$logPaintCacheReuse, '
       'logCachedTextImageRects=$logCachedTextImageRects, '
-      'logCachedTextImageBudget=$logCachedTextImageBudget',
+      'logCachedTextImageBudget=$logCachedTextImageBudget, '
+      'logImageBudgets=$logImageBudgets',
     );
   }
 }
