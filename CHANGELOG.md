@@ -1,3 +1,14 @@
+## 1.9.1
+
+The image budget logs are off by default.
+
+- `[ButtonShadowImageBudget]` and `[CachedTextImageBudget]` no longer log
+  their stats every 30 seconds in debug builds.
+- New `MonetPerfDebugSwitches.logImageBudgets`. Set it to `true` at run
+  time, in any build mode, to log the stats of each budget every 30 seconds
+  and each rejected image. Use it to examine image memory, for example on a
+  Raspberry Pi.
+
 ## 1.9.0
 
 `MonetTextField`: one text field for apps, with the same look everywhere.

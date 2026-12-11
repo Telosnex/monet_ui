@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -77,22 +76,19 @@ class RasterMaskImageBudget with WidgetsBindingObserver {
        _maxBytes = maxBytes,
        _maxImageBytes = maxImageBytes {
     WidgetsBinding.instance.addObserver(this);
-    // Same telemetry behavior as the original text cache. Every cache owns its
-    // own timer/counters; fake-async widget tests must not retain pending timers.
-    final isWidgetTestBinding = WidgetsBinding.instance.runtimeType
-        .toString()
-        .contains('TestWidgetsFlutterBinding');
-    if (kDebugMode && !isWidgetTestBinding) {
-      _telemetryTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-        String mib(int bytes) => (bytes / _kBytesPerMiB).toStringAsFixed(2);
-        final maxMiB = _hasAggregateLimit ? mib(_maxBytes) : 'unlimited';
-        logInfo(
-          '[$debugLabel] estimatedMiB=${mib(_estimatedBytes)} '
-          'peakMiB=${mib(_peakEstimatedBytes)} images=${_entries.length} '
-          'maxMiB=$maxMiB maxImageMiB=${mib(_maxImageBytes)} '
-          'evictions=$_evictions rejections=$_rejections',
-        );
-      });
+    _live.add(this);
+    _syncTelemetryTimer();
+  }
+
+  /// Budgets that are not disposed, so that a change to
+  /// [MonetPerfDebugSwitches.logImageBudgets] starts or stops their timers.
+  static final Set<RasterMaskImageBudget> _live = {};
+
+  /// Starts or stops the 30-second stats log of every live budget to match
+  /// [MonetPerfDebugSwitches.logImageBudgets].
+  static void syncTelemetryTimers() {
+    for (final budget in _live) {
+      budget._syncTelemetryTimer();
     }
   }
 
@@ -101,7 +97,37 @@ class RasterMaskImageBudget with WidgetsBindingObserver {
   final int _defaultMaxImageBytes;
   Timer? _telemetryTimer;
 
+  void _syncTelemetryTimer() {
+    // Fake-async widget tests must not retain pending timers.
+    final isWidgetTestBinding = WidgetsBinding.instance.runtimeType
+        .toString()
+        .contains('TestWidgetsFlutterBinding');
+    final enabled =
+        MonetPerfDebugSwitches.logImageBudgets && !isWidgetTestBinding;
+    if (!enabled) {
+      _telemetryTimer?.cancel();
+      _telemetryTimer = null;
+      return;
+    }
+    _telemetryTimer ??= Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => _logStats(),
+    );
+  }
+
+  void _logStats() {
+    String mib(int bytes) => (bytes / _kBytesPerMiB).toStringAsFixed(2);
+    final maxMiB = _hasAggregateLimit ? mib(_maxBytes) : 'unlimited';
+    logInfo(
+      '[$debugLabel] estimatedMiB=${mib(_estimatedBytes)} '
+      'peakMiB=${mib(_peakEstimatedBytes)} images=${_entries.length} '
+      'maxMiB=$maxMiB maxImageMiB=${mib(_maxImageBytes)} '
+      'evictions=$_evictions rejections=$_rejections',
+    );
+  }
+
   void dispose() {
+    _live.remove(this);
     _telemetryTimer?.cancel();
     _telemetryTimer = null;
     WidgetsBinding.instance.removeObserver(this);
@@ -344,7 +370,8 @@ class RasterMaskImageBudget with WidgetsBindingObserver {
       case .visibleSet:
         _visibleSetRejections++;
     }
-    if (MonetPerfDebugSwitches.logCachedTextImageBudget) {
+    if (MonetPerfDebugSwitches.logImageBudgets ||
+        MonetPerfDebugSwitches.logCachedTextImageBudget) {
       final requested = reservations.fold<int>(
         0,
         (total, entry) => total + entry.estimatedBytes,
