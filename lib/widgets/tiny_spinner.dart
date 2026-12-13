@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/rendering.dart' show PipelineOwner;
+import 'package:flutter/rendering.dart' show OffsetLayer, PipelineOwner;
 import 'package:flutter/scheduler.dart';
 import 'package:monet_ui/theming/monet_theme.dart';
 import 'package:monet_ui/theming/palette.dart';
@@ -68,15 +68,26 @@ class _TinySpinnerArc extends LeafRenderObjectWidget {
   }
 }
 
-/// Paints a rotating arc at about 30 fps, and only while it is painted.
+// An offstage spinner can keep its render object and its last painted layer.
+// Reusing the layer need not call paint, so restart on layer attachment.
+class _SpinnerLayer extends OffsetLayer {
+  _SpinnerLayer(this.onAttach);
+
+  final VoidCallback onAttach;
+
+  @override
+  void attach(Object owner) {
+    super.attach(owner);
+    onAttach();
+  }
+}
+
+/// Paints a rotating arc at about 30 fps while its layer is on screen.
 ///
-/// There is no ticker. Each paint starts a one-shot timer, and the timer
-/// marks this render object as needing paint, which schedules the next
-/// frame. When an ancestor stops painting the spinner (scrolled out of the
-/// viewport, in a list's cache area, `Offstage`, a covered route), flushPaint
-/// skips it, no timer starts, and frames stop after one more frame. When an
-/// ancestor paints it again, it is still marked as needing paint, so the
-/// rotation resumes on its own.
+/// A one-shot timer requests one frame. The frame callback arms the next
+/// timer even if Flutter skips paint. While waiting for a frame there is no
+/// timer, so a paused app does not poll. When the layer leaves the scene,
+/// the pending tick stops without requesting another frame.
 ///
 /// Each frame moves the arc end about 1 px at this size, so a 60 or 120 Hz
 /// ticker would mostly produce frames that look the same.
@@ -88,7 +99,7 @@ class RenderTinySpinner extends RenderBox {
   /// Time for one full turn.
   static const period = Duration(milliseconds: 900);
 
-  /// Delay from a paint to the next repaint request. The frame then waits
+  /// Delay from a frame to the next repaint request. The frame then waits
   /// for the next vsync, so 25 ms gives every 2nd frame at 60 Hz and every
   /// 3rd or 4th frame at 120 Hz.
   static const repaintDelay = Duration(milliseconds: 25);
@@ -105,6 +116,7 @@ class RenderTinySpinner extends RenderBox {
     ..style = .stroke
     ..strokeCap = .round;
   Timer? _repaintTimer;
+  int? _frameId;
   Duration _lastFrameTimeStamp = .zero;
 
   Palette get palette => _palette;
@@ -135,7 +147,7 @@ class RenderTinySpinner extends RenderBox {
 
   /// Whether a repaint request is pending. For tests.
   @visibleForTesting
-  bool get hasPendingRepaint => _repaintTimer != null;
+  bool get hasPendingRepaint => _repaintTimer != null || _frameId != null;
 
   @override
   bool get isRepaintBoundary => true;
@@ -154,9 +166,15 @@ class RenderTinySpinner extends RenderBox {
   bool hitTestSelf(Offset position) => true;
 
   @override
+  OffsetLayer updateCompositedLayer({required OffsetLayer? oldLayer}) {
+    return oldLayer ?? _SpinnerLayer(_armTimer);
+  }
+
+  @override
   void attach(PipelineOwner owner) {
     super.attach(owner);
     _states?.addListener(markNeedsPaint);
+    if (layer?.attached ?? false) _armTimer();
   }
 
   @override
@@ -164,11 +182,32 @@ class RenderTinySpinner extends RenderBox {
     _states?.removeListener(markNeedsPaint);
     _repaintTimer?.cancel();
     _repaintTimer = null;
+    if (_frameId case final id?) {
+      SchedulerBinding.instance.cancelFrameCallbackWithId(id);
+      _frameId = null;
+    }
     super.detach();
   }
 
-  void _onRepaintTimer() {
+  bool get _onScreen => attached && (layer?.attached ?? false);
+
+  void _armTimer() {
+    // Ancestor paints can detach and reattach a layer in the same frame.
+    // Keep the pending deadline instead of continually postponing it.
+    if (!attached || hasPendingRepaint) return;
+    _repaintTimer = Timer(repaintDelay, _requestFrame);
+  }
+
+  void _requestFrame() {
     _repaintTimer = null;
+    if (!_onScreen) return;
+    _frameId = SchedulerBinding.instance.scheduleFrameCallback(_onFrame);
+  }
+
+  void _onFrame(Duration timeStamp) {
+    _frameId = null;
+    if (!_onScreen) return;
+    _armTimer();
     markNeedsPaint();
   }
 
@@ -212,7 +251,5 @@ class RenderTinySpinner extends RenderBox {
       false,
       _paint,
     );
-
-    _repaintTimer ??= Timer(repaintDelay, _onRepaintTimer);
   }
 }

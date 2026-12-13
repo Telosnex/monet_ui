@@ -1,3 +1,9 @@
+## 1.9.2
+
+`TinySpinner` keeps spinning when Flutter skips a paint or reuses a layer.
+It still waits 25 ms between frame requests and stops requesting frames
+when its layer is offscreen.
+
 ## 1.9.1
 
 The image budget logs are off by default.
