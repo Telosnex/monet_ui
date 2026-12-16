@@ -234,6 +234,53 @@ void main() {
     expect(find.byIcon(MonetIcons.clear), findsOneWidget);
   });
 
+  for (final obscure in [false, true]) {
+    testWidgets('the ${obscure ? 'reveal' : 'clear'} button stays visible to '
+        'semantics while a focused field scrolls off', (tester) async {
+      final handle = tester.ensureSemantics();
+      const key = Key('field');
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MonetTheme(
+            monetThemeData: MonetThemeData.fromColor(
+              color: const Color(0xff1177AA),
+              brightness: .light,
+              backgroundTone: 93,
+            ),
+            child: Material(
+              child: ListView(
+                children: [
+                  const SizedBox(height: 200),
+                  // A tall section keeps the focused field alive above
+                  // the viewport.
+                  Column(
+                    children: [
+                      MonetTextField(
+                        key: key,
+                        clearable: !obscure,
+                        obscure: obscure,
+                      ),
+                      const SizedBox(height: 3600),
+                    ],
+                  ),
+                  const SizedBox(height: 4000),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.enterText(find.byKey(key), 'abc');
+      await tester.pump();
+      for (var i = 0; i < 10; i++) {
+        await tester.drag(find.byType(ListView), const Offset(0, -250));
+        await tester.pump();
+      }
+      handle.dispose();
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('exactText turns off every text change and learning', (
     tester,
   ) async {

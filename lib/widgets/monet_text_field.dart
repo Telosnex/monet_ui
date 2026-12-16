@@ -306,9 +306,9 @@ class _MonetTextFieldState extends State<MonetTextField> {
           prefixText: widget.prefixText,
           suffixText: widget.suffixText,
           suffixIcon: widget.obscure
-              ? _revealButton(palette)
+              ? _suffixButton(_revealButton(palette))
               : widget.clearable
-              ? (_hasText ? _clearButton(palette) : null)
+              ? (_hasText ? _suffixButton(_clearButton(palette)) : null)
               : widget.suffix,
         );
     return ThemeSelection(
@@ -349,6 +349,15 @@ class _MonetTextFieldState extends State<MonetTextField> {
       ),
     );
   }
+
+  /// A button in the suffix place, in its own semantics node.
+  ///
+  /// The button's tooltip is an `OverlayPortal`. Directly in the suffix, a
+  /// focused field scrolled into a list's cache area gives the button an
+  /// empty semantics rect, and debug builds throw "Invisible SemanticsNodes
+  /// should not be added to the tree" on each frame (Flutter 3.50).
+  Widget _suffixButton(Widget button) =>
+      Semantics(container: true, child: button);
 
   Widget _clearButton(Palette palette) => MonetIconButton(
     MonetIcons.clear,

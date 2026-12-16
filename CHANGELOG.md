@@ -1,3 +1,11 @@
+## 1.9.3
+
+`MonetTextField`: the clear and show/hide buttons are each in their own
+semantics node. Before, while semantics was on, a focused field scrolled just
+outside a list's viewport made debug builds throw "Invisible SemanticsNodes
+should not be added to the tree" on each frame. The cause is the tooltip's
+`OverlayPortal` directly in the `TextField` suffix (Flutter 3.50).
+
 ## 1.9.2
 
 `TinySpinner` keeps spinning when Flutter skips a paint or reuses a layer.
