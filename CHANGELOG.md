@@ -1,3 +1,36 @@
+## 2.0.0
+
+`cvdToneFromArgb` and `cvdToneFromArgbWithSeverity` return the tone of a
+color as a person with protanopia or deuteranopia sees it. Use them to check
+that colors close in tone stay apart for colorblind users: saturated reds look
+up to 15 tone darker to protans.
+
+- `cvdToneFromArgb`: full deficiency, Viénot, Brettel & Mollon 1999.
+- `cvdToneFromArgbWithSeverity`: severity 0–1, Machado, Oliveira & Fernandes
+  2009.
+- Tritanopia is not included because it does not change tone.
+
+`simulateCvdArgb` returns a color as a protan or deutan sees it (Viénot
+1999, clipped to sRGB). `contrastingTone(cvdSafe: true)` (APCA) requires the
+contrast in normal, protan, and deutan vision. It is off by default.
+
+Chart colors are checked in normal, protan, and deutan vision:
+
+- Band edges use `cvdSafe`.
+- `categorical` has one rule: each series takes the tone, from 21 in the
+  band, that is farthest (CAM16-UCS) from every earlier series in the
+  worst of the three visions, among tones at least as visible as a gray at
+  `nearTone` in every vision. Hues are unchanged (golden angle).
+- A diverging ramp rotates its high side's hue in 10° steps when its ends
+  would look alike in any vision.
+
+Breaking: `categorical`'s `isColorAtIndexStable` parameter, and the same
+parameter on `categoricalChartPalette`, are removed. Colors are always
+prefix-stable. The consecutive-tone rule (≥ 40% of the band) and the
+hue/tone scoring are gone; the distance rule replaces them.
+
+Categorical colors change for most seeds and backgrounds.
+
 ## 1.9.3
 
 `MonetTextField`: the clear and show/hide buttons are each in their own

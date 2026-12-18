@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 import 'dart:ui' show Brightness, Color;
 
+import 'package:monet_ui/colorspaces/cam16/cam16.dart';
 import 'package:monet_ui/colorspaces/color_model.dart';
+import 'package:monet_ui/colorspaces/cvd_tone.dart';
 import 'package:monet_ui/colorspaces/hct.dart';
+import 'package:monet_ui/contrast/apca.dart';
 import 'package:monet_ui/contrast/contrast.dart';
 import 'package:monet_ui/core/argb_srgb_xyz_lab.dart';
 import 'package:monet_ui/core/hex_codes.dart';
@@ -26,12 +29,16 @@ import 'package:monet_ui/effects/uv_harmony.dart';
 /// angles as [harmony]); diverging ramps use the afterimage complement when
 /// the two seeds are too close in direction.
 ///
-/// Color vision deficiency is handled structurally rather than by a mode
-/// parameter: adjacent categorical series always differ in tone, and tone
-/// survives protanopia, deuteranopia, and tritanopia. At high series counts
-/// hue gaps shrink and colors become grouping cues rather than identifiers;
-/// per the chart brief, labels, boundaries, shapes, and patterns carry
-/// identification there.
+/// Every color is checked in normal, protan, and deutan vision, with
+/// [simulateCvdArgb]; there is no mode parameter. Tone alone does not
+/// survive color vision deficiency: a protan sees a saturated red up to
+/// about 15 tone darker. So band edges are solved with `cvdSafe` (APCA
+/// only; WCAG edges use normal vision), and [categorical] and
+/// [divergingWith] measure distance in all three visions.
+///
+/// Tritanopia does not change tone and is not checked. At high series counts
+/// colors become grouping cues rather than identifiers; per the chart brief,
+/// labels, boundaries, shapes, and patterns carry identification there.
 class ChartColors {
   /// Chart colors against a synthesized near-neutral background of
   /// [backgroundTone], mirroring [Palette.from]'s background treatment.
@@ -76,7 +83,6 @@ class ChartColors {
   /// bounds how uneven the gaps can get at any n.
   static const _goldenAngle = 137.50776405003785;
 
-  final Map<(int, bool), List<Color>> _categoricalCache = {};
   late final Hct _seedHct = Hct.fromColor(seed, model: colorModel);
   late final Hct _backgroundHct = Hct.fromColor(background, model: colorModel);
 
@@ -98,6 +104,7 @@ class ChartColors {
       contrast: atContrast ?? contrast,
       forceDirection: _direction,
       colorModel: colorModel,
+      cvdSafe: true,
     );
   }
 
@@ -129,19 +136,12 @@ class ChartColors {
 
   /// Closest categorical-fill tone to the background. This is deliberately
   /// stronger than [nearTone]: ramps need range, while a nominal series must
-  /// be visibly foreground even when it lands on the nearest tone tier.
+  /// be visibly foreground even at the near end of its band.
   ///
   /// It sits 75% of the way from the border-visible edge to [Usage.large].
-  /// The remaining 25% preserves sufficient tone span between many series.
-  late final double categoricalNearTone = () {
-    final semantic = _solveTone(Usage.large);
-    // Preserve enough categorical tone span for CVD-safe sibling separation
-    // while staying materially farther from the background than nearTone.
-    return semantic * 0.75 + nearTone * 0.25;
-  }();
-
-  double _categoricalBandTone(double fraction) =>
-      categoricalNearTone + (farTone - categoricalNearTone) * fraction;
+  /// The remaining 25% preserves tone span between many series.
+  late final double categoricalNearTone =
+      _solveTone(Usage.large) * 0.75 + nearTone * 0.25;
 
   /// Below this u'v' distance from the white point, hue is a numerical
   /// default rather than a direction; do not treat it as data.
@@ -159,28 +159,62 @@ class ChartColors {
       .clamp(0.07, 0.12)
       .toDouble();
 
-  /// [n] deterministic series colors.
+  /// [argb] as seen in normal, protan, and deutan vision, in that order.
+  static List<int> _seen(int argb) => [
+    argb,
+    for (final cvd in ColorVisionDeficiency.values) simulateCvdArgb(argb, cvd),
+  ];
+
+  double _contrastOf(int foreground, int background) => switch (algo) {
+    Algo.apca => apcaFromArgbs(foreground, background).abs(),
+    Algo.wcag21 => contrastRatioOfLstars(
+      lstarFromArgb(foreground),
+      lstarFromArgb(background),
+    ),
+  };
+
+  late final List<int> _backgroundSeen = _seen(background.argb);
+
+  /// The contrast of a gray at [nearTone], the border-visible edge. A gray
+  /// looks the same in every vision, so every series must reach this in
+  /// every vision.
+  late final double _visibleContrast = _contrastOf(
+    Hct.colorFrom(0, 0, nearTone, model: colorModel).argb,
+    background.argb,
+  );
+
+  bool _isVisibleInEveryVision(List<int> seen) {
+    for (var i = 0; i < seen.length; i++) {
+      if (_contrastOf(seen[i], _backgroundSeen[i]) < _visibleContrast) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// [n] deterministic series colors. `categorical(n)` is a prefix of
+  /// `categorical(n + 1)`: adding a series never changes earlier colors.
   ///
-  /// Hue: by default, a golden-angle (137.5°) sequence makes
-  /// `categorical(n)` a prefix of `categorical(n + 1)`, so a series keeps its
-  /// color when another series is added. Set [isColorAtIndexStable] to false
-  /// to spread [n] directions evenly in u'v' (the same angles as [harmony]),
-  /// gaining optimal spacing at the cost of recoloring existing indices.
+  /// Hue: series i points in u'v' direction seed + i × 137.5° (the golden
+  /// angle), which keeps hues spread at every n.
   ///
-  /// Tone: consecutive series always differ by at least 40% of the visible
-  /// band. Tone survives all forms of dichromacy; this is the palette's
-  /// color-vision-deficiency mechanism and needs no mode parameter. In
-  /// stable mode each new index additionally takes the tone that maximizes
-  /// its worst-case (hue, tone) distinctness from every earlier index, so
-  /// hue near-returns of the golden angle (e.g. indices 8 apart are only 20°
-  /// apart in hue) are compensated by tone. In re-spread mode series cycle
-  /// three tiers (mid → far → near), and the last/first pair is also kept
-  /// apart in tone for wheel-shaped charts — a guarantee prefix stability
-  /// cannot offer, since every stable index is "last" for some n.
+  /// Tone: series 0 is at [farTone], maximum separation from the background,
+  /// because it is the color of every single-series chart. Each later series
+  /// tries 21 tones from [categoricalNearTone] to [farTone] and takes the
+  /// one farthest from every earlier series: the smallest CAM16-UCS distance
+  /// to any earlier series, in normal, protan, or deutan vision, is as large
+  /// as possible. A tone is only tried if the color is at least as visible
+  /// against the background as a gray at [nearTone], in every vision, and
+  /// not the same ARGB as an earlier series. Ties go to mid-band, where more
+  /// chroma is available.
   ///
-  /// Colors are unique until 8-bit quantization collides; there is no silent
-  /// cycling. Identification (matching an arbitrary mark to a legend by
-  /// color alone) degrades as n grows; see class docs.
+  /// Scoring uses the *rendered* colors: gamut clamping can pull two
+  /// requested directions 40° apart to within ≃10° of each other for vivid
+  /// seeds, and golden-angle hues return near each other (indices 8 apart
+  /// are 20° apart), so tone carries the difference there.
+  ///
+  /// Identification (matching an arbitrary mark to a legend by color alone)
+  /// degrades as n grows; see class docs.
   ///
   /// Achromatic seeds still yield a fully chromatic palette. Unlike
   /// [sequential] and [divergingWith] — where hue *identity* carries meaning
@@ -188,155 +222,50 @@ class ChartColors {
   /// *distinctness*, and any rotation of the wheel is equally correct. The
   /// wheel starts at the u'v' zero direction; a gray-only palette would cap
   /// the distinguishable series at roughly three.
-  List<Color> categorical(int n, {bool isColorAtIndexStable = true}) {
+  List<Color> categorical(int n) {
     if (n < 0) throw RangeError.range(n, 0, null, 'n');
-    if (n == 0) return const [];
-    return _categoricalCache.putIfAbsent((n, isColorAtIndexStable), () {
-      final seedDirection = _seedHct.uvHue;
-      final colors = <Color>[];
-      final used = <int>{};
-      for (var i = 0; i < n; i++) {
-        final direction = sanitizeDegreesDouble(
-          isColorAtIndexStable
-              ? seedDirection + i * _goldenAngle
-              : seedDirection + i * 360.0 / n,
-        );
-        final tone = _categoricalBandTone(
-          isColorAtIndexStable
-              ? _stableAssignment(i).fraction
-              : _respreadTierFraction(i, n),
-        );
-        var color = hctFromUv(
-          tone,
-          direction,
-          _uvStrength,
-          model: colorModel,
-        ).color;
-        // Near the background edge the tone slice is small; two directions
-        // can clamp and quantize to one ARGB. Nudge tone deterministically
-        // (small steps, alternating sides) until unique.
-        if (!used.add(color.argb)) {
-          for (var step = 1; step <= 40; step++) {
-            final delta = (step.isOdd ? 1.0 : -1.0) * ((step + 1) ~/ 2) * 1.5;
-            final candidate = hctFromUv(
-              (tone + delta).clamp(0.0, 100.0),
-              direction,
-              _uvStrength,
-              model: colorModel,
-            ).color;
-            if (used.add(candidate.argb)) {
-              color = candidate;
-              break;
-            }
-          }
-        }
-        colors.add(color);
-      }
-      return List.unmodifiable(colors);
-    });
-  }
-
-  /// Tone tier for series [i] of [n], as a fraction of the visible band.
-  /// Cycles mid (0.5) → far (1.0) → near (0.0); adjacent tiers differ by at
-  /// least half the band. The final series is reassigned when the cycle
-  /// would give it the first series' tier, so wheel charts (pie, donut,
-  /// sunburst) keep tone separation across the wrap.
-  static double _respreadTierFraction(int i, int n) {
-    const fractions = [0.5, 1.0, 0.0];
-    var tier = i % 3;
-    if (i == n - 1 && n > 3 && tier == 0) {
-      final previous = (i - 1) % 3;
-      tier = previous == 1 ? 2 : 1;
+    while (_series.length < n) {
+      _series.add(_nextSeries());
     }
-    return fractions[tier];
+    return List.unmodifiable([for (final s in _series.take(n)) s.color]);
   }
 
-  /// Stable-mode tone assignments, greedy and grown lazily; the assignment
-  /// for index i never depends on n, so it is prefix-stable.
-  ///
-  /// A pair is comfortably distinct when its hue gap is ≥ 35° or its tone
-  /// gap is ≥ 35% of the band; each new index takes the tone maximizing its
-  /// worst-case margin against that criterion. Scoring uses the *rendered*
-  /// colors, not the requested lattice: gamut clamping can pull two
-  /// requested directions 40° apart to within ≃10° of each other for vivid
-  /// seeds, so requested geometry is not trustworthy. A fixed alternation
-  /// cannot achieve this criterion at all — any tone pattern of period p
-  /// collides with a golden-angle hue near-return at some index gap
-  /// divisible by p (period 2 fails at gap 8: 20° apart in hue, same tone).
-  /// Verified on rendered colors across diverse seeds and backgrounds:
-  /// every pair keeps hue ≥ 25° or tone ≥ 25% of the band through n = 13;
-  /// beyond that, distinction degrades gracefully and identification is the
-  /// job of labels and shapes.
-  final List<({double fraction, double uvHue, double tone})>
-  _stableAssignments = [];
+  final List<_Series> _series = [];
 
-  ({double fraction, double uvHue, double tone}) _stableAssignment(int i) {
-    while (_stableAssignments.length <= i) {
-      final next = _stableAssignments.length;
-      final direction = sanitizeDegreesDouble(
-        _seedHct.uvHue + next * _goldenAngle,
-      );
-      final bandWidth = math.max((farTone - categoricalNearTone).abs(), 1e-6);
-      // The first series is the default for every single-series chart, where
-      // there is no sibling color to distinguish it from. Put it at maximum
-      // background separation. Previously the empty-comparison score stayed
-      // infinite and accidentally selected the first candidate (nearTone),
-      // making primary bars almost merge into light chart backgrounds.
-      if (next == 0) {
-        final rendered = hctFromUv(
-          farTone,
-          direction,
-          _uvStrength,
-          model: colorModel,
-        );
-        _stableAssignments.add((
-          fraction: 1.0,
-          uvHue: rendered.uvHue,
-          tone: rendered.tone,
-        ));
-        continue;
+  _Series _nextSeries() {
+    final direction = sanitizeDegreesDouble(
+      _seedHct.uvHue + _series.length * _goldenAngle,
+    );
+    _Series at(double fraction) => _Series(
+      hctFromUv(
+        categoricalNearTone + (farTone - categoricalNearTone) * fraction,
+        direction,
+        _uvStrength,
+        model: colorModel,
+      ).color,
+    );
+    if (_series.isEmpty) return at(1.0);
+
+    _Series? best;
+    var bestScore = double.negativeInfinity;
+    for (var k = 0; k <= 20; k++) {
+      final fraction = k / 20.0;
+      final candidate = at(fraction);
+      if (_series.any((s) => s.color.argb == candidate.color.argb)) continue;
+      if (!_isVisibleInEveryVision(candidate.seen)) continue;
+      var nearest = double.infinity;
+      for (final other in _series) {
+        nearest = math.min(nearest, candidate.distanceTo(other));
       }
-      var best = (
-        fraction: 0.5,
-        uvHue: direction,
-        tone: _categoricalBandTone(0.5),
-      );
-      var bestScore = double.negativeInfinity;
-      for (var k = 0; k <= 20; k++) {
-        final x = k / 20.0;
-        // Hard guarantee: consecutive series ≥ 40% of the band apart.
-        if (next > 0 &&
-            (x - _stableAssignments[next - 1].fraction).abs() < 0.40) {
-          continue;
-        }
-        final rendered = hctFromUv(
-          _categoricalBandTone(x),
-          direction,
-          _uvStrength,
-          model: colorModel,
-        );
-        var worst = double.infinity;
-        for (var j = 0; j < next; j++) {
-          final other = _stableAssignments[j];
-          final hueGap = _hueGapDegrees(rendered.uvHue - other.uvHue);
-          final toneGap = (rendered.tone - other.tone).abs() / bandWidth;
-          worst = math.min(worst, math.max(hueGap / 35.0, toneGap / 0.35));
-        }
-        // Tie-break toward mid-band, where more chroma is available.
-        final score = worst - (x - 0.5).abs() * 1e-4;
-        if (score > bestScore) {
-          bestScore = score;
-          best = (fraction: x, uvHue: rendered.uvHue, tone: rendered.tone);
-        }
+      final score = nearest - (fraction - 0.5).abs() * 1e-3;
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
       }
-      _stableAssignments.add(best);
     }
-    return _stableAssignments[i];
-  }
-
-  static double _hueGapDegrees(double degrees) {
-    final wrapped = sanitizeDegreesDouble(degrees);
-    return math.min(wrapped, 360.0 - wrapped);
+    // No tone qualifies only on degenerate bands; take the tone farthest
+    // from the background.
+    return best ?? at(1.0);
   }
 
   /// Ordered low → high ramp at the seed's hue.
@@ -387,7 +316,9 @@ class ChartColors {
   /// perceptual progression is balanced by construction. If [highSeed]'s
   /// chromatic direction is within 90° of the seed's, it is replaced by the
   /// seed's afterimage complement (`harmony(seed, 2)[1]`) so the two sides
-  /// remain distinguishable.
+  /// remain distinguishable. Then, if the two ends would look alike in
+  /// protan or deutan vision, the high side's hue rotates in 10° steps,
+  /// nearest first, until they look distinct in all three visions.
   ///
   /// An achromatic seed has no hue to diverge from, so its side stays
   /// achromatic (gray endpoint) rather than inventing a hue. When both
@@ -420,13 +351,73 @@ class ChartColors {
       model: colorModel,
     );
     final lowAnchor = anchor(low, isChromatic: lowIsChromatic);
-    final highAnchor = anchor(high, isChromatic: highIsChromatic);
+    var highAnchor = anchor(high, isChromatic: highIsChromatic);
+    if (highIsChromatic) {
+      highAnchor = _distinctHighAnchor(lowAnchor, high, anchor);
+    }
     return ToneRamp._((t) {
       if (t == 0.5) return neutral;
       final amount = (t - 0.5).abs() * 2.0;
       final side = t < 0.5 ? lowAnchor : highAnchor;
       return Hct.lerpKeepHue(neutral, side, amount, model: colorModel);
     });
+  }
+
+  /// CAM16-UCS distance between two grays 35% of the categorical band apart,
+  /// around its middle. Diverging ends must be this far apart in every
+  /// vision.
+  late final double _distinctDistance = () {
+    final band = (farTone - categoricalNearTone).abs();
+    final middle = (farTone + categoricalNearTone) / 2;
+    final a = Hct.colorFrom(0, 0, middle - band * 0.175, model: colorModel);
+    final b = Hct.colorFrom(0, 0, middle + band * 0.175, model: colorModel);
+    return math.max(
+      Cam16.fromInt(a.argb).distance(Cam16.fromInt(b.argb)),
+      1e-6,
+    );
+  }();
+
+  /// The anchor for [high], or for the nearest rotation of its hue (10°
+  /// steps, either way) whose ends look distinct from [lowAnchor] in normal,
+  /// protan, and deutan vision: CAM16-UCS distance ≥ [_distinctDistance].
+  /// If no rotation reaches it, the most distinct one.
+  Color _distinctHighAnchor(
+    Color lowAnchor,
+    Hct high,
+    Color Function(Hct, {required bool isChromatic}) anchor,
+  ) {
+    final lowSeen = [for (final a in _seen(lowAnchor.argb)) Cam16.fromInt(a)];
+    double worst(Color candidate) {
+      final seen = _seen(candidate.argb);
+      var result = double.infinity;
+      for (var i = 0; i < seen.length; i++) {
+        final d = lowSeen[i].distance(Cam16.fromInt(seen[i]));
+        result = math.min(result, d / _distinctDistance);
+      }
+      return result;
+    }
+
+    Color? best;
+    var bestScore = double.negativeInfinity;
+    for (var step = 0; step <= 36; step++) {
+      final offset = (step.isOdd ? 1.0 : -1.0) * ((step + 1) ~/ 2) * 10.0;
+      final candidate = anchor(
+        Hct.from(
+          sanitizeDegreesDouble(high.hue + offset),
+          high.chroma,
+          high.tone,
+          model: colorModel,
+        ),
+        isChromatic: true,
+      );
+      final score = worst(candidate);
+      if (score >= 1.0) return candidate;
+      if (score > bestScore) {
+        bestScore = score;
+        best = candidate;
+      }
+    }
+    return best ?? anchor(high, isChromatic: true);
   }
 
   static double _uvHueDifference(double a, double b) =>
@@ -445,6 +436,27 @@ class ChartColors {
   @override
   int get hashCode =>
       Object.hash(seed.argb, background.argb, contrast, algo, colorModel);
+}
+
+/// A categorical series color, and that color in normal, protan, and deutan
+/// vision, in CAM16.
+class _Series {
+  _Series(this.color) : seen = ChartColors._seen(color.argb) {
+    cams = [for (final argb in seen) Cam16.fromInt(argb)];
+  }
+
+  final Color color;
+  final List<int> seen;
+  late final List<Cam16> cams;
+
+  /// The smallest CAM16-UCS distance to [other] across the three visions.
+  double distanceTo(_Series other) {
+    var result = double.infinity;
+    for (var i = 0; i < cams.length; i++) {
+      result = math.min(result, cams[i].distance(other.cams[i]));
+    }
+    return result;
+  }
 }
 
 /// A reusable chart color ramp; see [ChartColors.sequential] and
@@ -501,7 +513,6 @@ List<Color> categoricalChartPalette({
   Color? background,
   double contrast = 0.5,
   Algo algo = Algo.apca,
-  bool isColorAtIndexStable = true,
 }) {
   return _chartColors(
     seed,
@@ -509,7 +520,7 @@ List<Color> categoricalChartPalette({
     background,
     contrast,
     algo,
-  ).categorical(count, isColorAtIndexStable: isColorAtIndexStable);
+  ).categorical(count);
 }
 
 /// Sequential (low → high) chart color at [t] in 0–1; see

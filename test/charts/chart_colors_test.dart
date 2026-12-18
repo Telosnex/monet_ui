@@ -2,6 +2,8 @@ import 'dart:ui';
 
 import 'package:monet_ui/charts/chart_colors.dart';
 import 'package:monet_ui/colorspaces/cam16/cam16.dart';
+import 'package:monet_ui/colorspaces/cvd_tone.dart';
+import 'package:monet_ui/contrast/apca.dart';
 import 'package:monet_ui/colorspaces/hct.dart';
 import 'package:monet_ui/contrast/contrast.dart';
 import 'package:monet_ui/core/argb_srgb_xyz_lab.dart';
@@ -12,9 +14,9 @@ import 'package:test/test.dart';
 import 'dart:math' as math;
 
 // ---------------------------------------------------------------------------
-// CVD verification (test-only): Machado et al. 2009 100% severity matrices,
-// applied in linear RGB. The library contains no CVD code; robustness is
-// structural (tone tiers). These tests verify that structure delivers.
+// CVD cross-check: Machado et al. 2009 100% severity matrices, applied in
+// linear RGB. The library checks colors with Viénot 1999 (simulateCvdArgb);
+// these tests use a second model so they do not only confirm the library's.
 // ---------------------------------------------------------------------------
 
 const _protanopia = [
@@ -137,9 +139,14 @@ void main() {
       },
     );
 
-    test('n colors, unique, for n = 1..32 on light and dark', () {
-      for (final chart in [onLight(), onDark()]) {
-        for (var n = 1; n <= 32; n++) {
+    test('n colors, unique, for n = 1..64', () {
+      for (final chart in [
+        onLight(),
+        onDark(),
+        ChartColors.fromColorAndBackground(const Color(0xfff40009), white),
+        ChartColors.fromColorAndBackground(const Color(0xff4d9bce), tinted),
+      ]) {
+        for (var n = 1; n <= 64; n++) {
           final colors = chart.categorical(n);
           expect(colors, hasLength(n));
           expect(
@@ -151,69 +158,38 @@ void main() {
       }
     });
 
-    test('stable mode: consecutive series differ in tone', () {
-      for (final chart in [onLight(), onDark()]) {
-        final bandWidth = (chart.farTone - chart.categoricalNearTone).abs();
-        final tones = [
-          for (final c in chart.categorical(32)) Hct.fromColor(c).tone,
-        ];
-        for (var i = 1; i < 32; i++) {
-          expect(
-            (tones[i] - tones[i - 1]).abs(),
-            greaterThan(bandWidth * 0.35),
-            reason: 'consecutive pair ${i - 1},$i',
-          );
-        }
-      }
-    });
-
-    test('stable mode: hue near-returns are compensated by tone', () {
-      // Regression: seed 0xfff40009, n=10 — series 2 and 10 (indices 1, 9)
-      // are 20° apart in hue (golden-angle near-return at gap 8) and were
-      // previously assigned the same tone tier.
+    test('every pair stays apart in normal, protan, and deutan vision', () {
+      // The rule categorical() maximizes. Probe of 375 palettes (25 seeds,
+      // 5 backgrounds, 3 dials): worst pair CAM16-UCS 2.66 at n = 8 and
+      // 1.98 at n = 13, across the three visions.
       for (final chart in [
         ChartColors.fromColorAndBackground(const Color(0xfff40009), white),
+        ChartColors.fromColorAndBackground(const Color(0xff4d9bce), tinted),
         onLight(),
         onDark(),
       ]) {
-        final bandWidth = (chart.farTone - chart.categoricalNearTone).abs();
-        // Verified bound: every pair keeps hue >= 25 degrees or tone >= 25%
-        // of the band through n = 13 (probed across seeds and backgrounds;
-        // the binding case is vivid seeds whose hue wheel partially
-        // collapses under gamut clamping).
-        final colors = chart.categorical(13);
-        for (var i = 0; i < 13; i++) {
-          for (var j = i + 1; j < 13; j++) {
-            final a = Hct.fromColor(colors[i]);
-            final b = Hct.fromColor(colors[j]);
-            final hueGap = 180.0 - ((a.uvHue - b.uvHue).abs() - 180.0).abs();
-            final toneGap = (a.tone - b.tone).abs();
-            expect(
-              hueGap >= 25.0 || toneGap >= bandWidth * 0.25,
-              isTrue,
-              reason: 'pair $i,$j: hueGap=$hueGap toneGap=$toneGap',
-            );
-          }
-        }
-      }
-    });
-
-    test('re-spread mode: adjacent series differ in tone, including wrap', () {
-      for (final chart in [onLight(), onDark()]) {
-        final bandWidth = (chart.farTone - chart.categoricalNearTone).abs();
-        for (final n in [2, 3, 4, 5, 7, 8, 12, 16, 31, 32]) {
-          final tones = [
-            for (final c in chart.categorical(n, isColorAtIndexStable: false))
-              Hct.fromColor(c).tone,
-          ];
+        for (final n in [8, 13]) {
+          final colors = chart.categorical(n);
           for (var i = 0; i < n; i++) {
-            final next = (i + 1) % n;
-            if (n == 1) continue;
-            expect(
-              (tones[i] - tones[next]).abs(),
-              greaterThan(bandWidth * 0.4),
-              reason: 'n=$n adjacent pair $i,$next',
-            );
+            for (var j = i + 1; j < n; j++) {
+              final seenA = [
+                colors[i].argb,
+                for (final cvd in ColorVisionDeficiency.values)
+                  simulateCvdArgb(colors[i].argb, cvd),
+              ];
+              final seenB = [
+                colors[j].argb,
+                for (final cvd in ColorVisionDeficiency.values)
+                  simulateCvdArgb(colors[j].argb, cvd),
+              ];
+              for (var v = 0; v < 3; v++) {
+                expect(
+                  Cam16.fromInt(seenA[v]).distance(Cam16.fromInt(seenB[v])),
+                  greaterThan(n == 8 ? 2.5 : 1.9),
+                  reason: 'n=$n pair $i,$j vision $v',
+                );
+              }
+            }
           }
         }
       }
@@ -246,20 +222,13 @@ void main() {
       expect(hues.toSet(), hasLength(8));
     });
 
-    test('stable mode: categorical(n) is a prefix of categorical(n + 1)', () {
+    test('categorical(n) is a prefix of categorical(n + 1)', () {
       final chart = onLight();
       for (var n = 1; n < 24; n++) {
         final smaller = chart.categorical(n);
         final larger = chart.categorical(n + 1);
         expect(larger.sublist(0, n), smaller, reason: 'n=$n');
       }
-    });
-
-    test('unstable mode re-spreads: not prefix-stable (documented)', () {
-      final chart = onLight();
-      final three = chart.categorical(3, isColorAtIndexStable: false);
-      final four = chart.categorical(4, isColorAtIndexStable: false);
-      expect(four.sublist(0, 3), isNot(three));
     });
 
     test('near-neutral seeds still yield chromatic, distinct series', () {
@@ -539,6 +508,104 @@ void main() {
         ),
         ChartColors.fromColorAndBackground(seed, white).categorical(7),
       );
+    });
+  });
+
+  group('color vision deficiency (Viénot)', () {
+    final seeds = [
+      for (var h = 0; h < 360; h += 30) Hct.colorFrom(h.toDouble(), 90, 55),
+    ];
+    const backgrounds = [white, black, tinted, Color(0xff1f2a36)];
+    List<int> seen(int argb) => [
+      argb,
+      for (final cvd in ColorVisionDeficiency.values)
+        simulateCvdArgb(argb, cvd),
+    ];
+
+    test('every series stays border-visible in every vision', () {
+      for (final seed in seeds) {
+        for (final bg in backgrounds) {
+          final chart = ChartColors.fromColorAndBackground(seed, bg);
+          final gray = Hct.colorFrom(0, 0, chart.nearTone).argb;
+          final floor = apcaFromArgbs(gray, bg.argb).abs();
+          final bgSeen = seen(bg.argb);
+          for (final c in chart.categorical(13)) {
+            final cSeen = seen(c.argb);
+            for (var v = 0; v < 3; v++) {
+              expect(
+                apcaFromArgbs(cSeen[v], bgSeen[v]).abs(),
+                greaterThanOrEqualTo(floor - 0.01),
+                reason:
+                    'seed ${hexFromArgb(seed.argb)} bg ${hexFromArgb(bg.argb)} '
+                    '${hexFromArgb(c.argb)} vision $v',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('first 8 series stay apart for protans and deutans', () {
+      // Before CVD scoring: 0.4% of pairs under CAM16-UCS 2, worst 0.0.
+      for (final seed in seeds) {
+        for (final bg in backgrounds) {
+          final colors = ChartColors.fromColorAndBackground(
+            seed,
+            bg,
+          ).categorical(8);
+          for (var i = 0; i < 8; i++) {
+            for (var j = i + 1; j < 8; j++) {
+              for (final cvd in ColorVisionDeficiency.values) {
+                final a = Cam16.fromInt(simulateCvdArgb(colors[i].argb, cvd));
+                final b = Cam16.fromInt(simulateCvdArgb(colors[j].argb, cvd));
+                expect(
+                  a.distance(b),
+                  greaterThan(1.25),
+                  reason:
+                      'seed ${hexFromArgb(seed.argb)} '
+                      'bg ${hexFromArgb(bg.argb)} pair $i,$j $cvd',
+                );
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('diverging ends stay apart when both sides are chromatic', () {
+      for (final low in seeds) {
+        for (final bg in [white, black]) {
+          final chart = ChartColors.fromColorAndBackground(low, bg);
+          for (final high in seeds.where((s) => s != low)) {
+            final ramp = chart.divergingWith(high);
+            final a = seen(ramp.at(0).argb);
+            final b = seen(ramp.at(1).argb);
+            for (var v = 0; v < 3; v++) {
+              expect(
+                Cam16.fromInt(a[v]).distance(Cam16.fromInt(b[v])),
+                greaterThan(3.5),
+                reason:
+                    '${hexFromArgb(low.argb)} -> ${hexFromArgb(high.argb)} '
+                    'bg ${hexFromArgb(bg.argb)} vision $v',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('red and green diverge for protans and deutans', () {
+      // Before: CAM16-UCS 9.0 protan, 4.6 deutan. The green side now turns
+      // slightly toward teal.
+      final ramp = ChartColors.fromColorAndBackground(
+        const Color(0xffd32f2f),
+        white,
+      ).divergingWith(const Color(0xff388e3c));
+      for (final cvd in ColorVisionDeficiency.values) {
+        final a = Cam16.fromInt(simulateCvdArgb(ramp.at(0).argb, cvd));
+        final b = Cam16.fromInt(simulateCvdArgb(ramp.at(1).argb, cvd));
+        expect(a.distance(b), greaterThan(6), reason: '$cvd');
+      }
     });
   });
 }

@@ -19,7 +19,6 @@ class ChartColorsExpansionTile extends HookWidget {
   Widget build(BuildContext context) {
     final count = useState(8);
     final contrast = useState(0.5);
-    final stableIndexes = useState(true);
     final monet = MonetTheme.of(context);
     final background = monet.primary.background;
     final chart = ChartColors.fromColorAndBackground(
@@ -29,10 +28,7 @@ class ChartColorsExpansionTile extends HookWidget {
       algo: monet.algo,
       colorModel: monet.colorModel,
     );
-    final categorical = chart.categorical(
-      count.value,
-      isColorAtIndexStable: stableIndexes.value,
-    );
+    final categorical = chart.categorical(count.value);
     final sequential = chart.sequential.discretize(13);
     final diverging = chart.divergingWith(seed).discretize(13);
 
@@ -53,15 +49,6 @@ class ChartColorsExpansionTile extends HookWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SwitchListTile(
-                title: Text(
-                  'Stable color per index (golden angle; adding series '
-                  'never changes earlier ones)',
-                  style: captionStyle,
-                ),
-                value: stableIndexes.value,
-                onChanged: (value) => stableIndexes.value = value,
-              ),
               Text('Series: ${count.value}', style: captionStyle),
               Slider(
                 value: count.value.toDouble(),

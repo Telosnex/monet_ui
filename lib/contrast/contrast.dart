@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:monet_ui/colorspaces/color_model.dart';
+import 'package:monet_ui/colorspaces/cvd_tone.dart';
 import 'package:monet_ui/colorspaces/hct_solver.dart';
 import 'package:monet_ui/contrast/apca.dart';
 import 'package:monet_ui/contrast/apca_contrast.dart';
@@ -146,6 +147,12 @@ ContrastDirection sharedForegroundDirection({
 ///
 /// WCAG uses an analytical L* seed, then verifies the quantized/gamut-mapped
 /// RGB result. Continuous L* math alone can undershoot the requested ratio.
+///
+/// [cvdSafe] (APCA only) requires the contrast for protan and deutan vision
+/// too: a candidate passes only if APCA reaches the target for the colors as
+/// seen with normal vision, and as [simulateCvdArgb] shows them for
+/// protanopia and deuteranopia. Both the surface and the candidate are
+/// simulated. WCAG ignores it and covers normal vision only.
 double contrastingTone({
   required int withArgb,
   required double withTone,
@@ -157,6 +164,7 @@ double contrastingTone({
   bool debug = false,
   ContrastDirection? forceDirection,
   ColorModel colorModel = ColorModel.kDefault,
+  bool cvdSafe = false,
 }) {
   // The APCA path runs a fixed 15-iteration bisection, each iteration solving
   // an HCT color, so one call costs ~17 solves. Themes ask for the same role
@@ -176,6 +184,7 @@ double contrastingTone({
       debug: debug,
       forceDirection: forceDirection,
       colorModel: colorModel,
+      cvdSafe: cvdSafe,
     );
   }
 
@@ -189,6 +198,7 @@ double contrastingTone({
     contrast,
     forceDirection,
     colorModel,
+    cvdSafe,
   );
   final cached = _contrastingToneCache[key];
   if (cached != null) {
@@ -205,6 +215,7 @@ double contrastingTone({
     debug: debug,
     forceDirection: forceDirection,
     colorModel: colorModel,
+    cvdSafe: cvdSafe,
   );
   _contrastingToneCache[key] = result;
   if (_contrastingToneCache.length > _contrastingToneCacheCapacity) {
@@ -228,6 +239,7 @@ final _contrastingToneCache =
         double,
         ContrastDirection?,
         ColorModel,
+        bool,
       ),
       double
     >{};
@@ -243,6 +255,7 @@ double _contrastingToneUncached({
   bool debug = false,
   ContrastDirection? forceDirection,
   ColorModel colorModel = ColorModel.kDefault,
+  bool cvdSafe = false,
 }) {
   // The continuous solution is exact, but 8-bit RGB materialization is not.
   // Preserve the selected polarity and correct only undershooting candidates.
@@ -296,8 +309,14 @@ double _contrastingToneUncached({
 
   // Precompute reference apcaY once — it's constant across all iterations.
   final refY = apcaYFromArgb(withArgb);
+  const cvds = ColorVisionDeficiency.values;
+  final cvdRefYs = [
+    if (cvdSafe)
+      for (final cvd in cvds) apcaYFromArgb(simulateCvdArgb(withArgb, cvd)),
+  ];
 
   // ARGB-based contrast for a candidate tone, using precomputed ref.
+  // With cvdSafe, the smallest |Lc| across normal, protan and deutan vision.
   double lcAt(double tone) {
     final argb = HctSolver.solveToIntForModel(
       targetHue,
@@ -305,7 +324,12 @@ double _contrastingToneUncached({
       tone,
       model: colorModel,
     );
-    return apcaContrastOfApcaY(apcaYFromArgb(argb), refY).abs();
+    var lc = apcaContrastOfApcaY(apcaYFromArgb(argb), refY).abs();
+    for (var i = 0; i < cvdRefYs.length; i++) {
+      final seenY = apcaYFromArgb(simulateCvdArgb(argb, cvds[i]));
+      lc = math.min(lc, apcaContrastOfApcaY(seenY, cvdRefYs[i]).abs());
+    }
+    return lc;
   }
 
   // L*-based analytical seed narrows the search range.
