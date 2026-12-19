@@ -158,6 +158,26 @@ void main() {
       }
     });
 
+    test(
+      'isVisible: categorical passes, the background and a near gray fail',
+      () {
+        for (final chart in [onLight(), onDark()]) {
+          for (final color in chart.categorical(13)) {
+            expect(chart.isVisible(color), isTrue);
+          }
+          expect(chart.isVisible(chart.background), isFalse);
+        }
+        // Viridis's yellow on white, which TEL-3401 outlines.
+        expect(
+          ChartColors.fromColorAndBackground(
+            const Color(0xff1177aa),
+            white,
+          ).isVisible(const Color(0xfffde725)),
+          isFalse,
+        );
+      },
+    );
+
     test('every pair stays apart in normal, protan, and deutan vision', () {
       // The rule categorical() maximizes. Probe of 375 palettes (25 seeds,
       // 5 backgrounds, 3 dials): worst pair CAM16-UCS 2.66 at n = 8 and

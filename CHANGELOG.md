@@ -1,3 +1,10 @@
+## 2.1.0
+
+`ChartColors.isVisible` returns whether a color is at least as visible
+against the chart background as a gray at `nearTone`, in normal, protan, and
+deutan vision. Every `categorical` color passes. Use it to decide whether a
+color from elsewhere, such as a fixed scheme, needs an outline.
+
 ## 2.0.0
 
 `cvdToneFromArgb` and `cvdToneFromArgbWithSeverity` return the tone of a

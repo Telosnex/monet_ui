@@ -183,6 +183,12 @@ class ChartColors {
     background.argb,
   );
 
+  /// Whether [color] is at least as visible against [background] as a gray
+  /// at [nearTone], in normal, protan, and deutan vision. Every
+  /// [categorical] color passes. Use it to decide whether a color from
+  /// elsewhere, such as a fixed scheme, needs an outline to stand out.
+  bool isVisible(Color color) => _isVisibleInEveryVision(_seen(color.argb));
+
   bool _isVisibleInEveryVision(List<int> seen) {
     for (var i = 0; i < seen.length; i++) {
       if (_contrastOf(seen[i], _backgroundSeen[i]) < _visibleContrast) {
