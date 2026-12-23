@@ -1,3 +1,9 @@
+## 2.1.1
+
+Fixes `MenuButton`s that share a `MenuButtonController`: disposing a button, or
+moving it to another controller, no longer disposes the controller or clears a
+newer button's callbacks.
+
 ## 2.1.0
 
 `ChartColors.isVisible` returns whether a color is at least as visible
