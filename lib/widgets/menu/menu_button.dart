@@ -137,21 +137,29 @@ class _MenuButtonState extends State<MenuButton> with UiLoggy {
   void didUpdateWidget(covariant MenuButton oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
-      oldWidget.controller?.dispose();
+      _detachController(oldWidget.controller);
       _attachController(widget.controller);
     }
   }
 
   void _attachController(MenuButtonController? controller) {
     controller?.setShowCallback(_openFromController);
-    controller?.setShowFromPositionCallback(
-      (position) => _openFromController(pointerPosition: position),
+    controller?.setShowFromPositionCallback(_openFromPosition);
+  }
+
+  void _detachController(MenuButtonController? controller) {
+    controller?.removeCallbacks(
+      show: _openFromController,
+      showFromPosition: _openFromPosition,
     );
   }
 
+  void _openFromPosition(Offset position) =>
+      _openFromController(pointerPosition: position);
+
   @override
   void dispose() {
-    widget.controller?.dispose();
+    _detachController(widget.controller);
     _ownStatesController?.dispose();
     _overlayController.dispose();
     super.dispose();
