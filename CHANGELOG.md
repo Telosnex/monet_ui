@@ -1,3 +1,10 @@
+## 2.3.0
+
+`ChartColors.categorical` calculates the tone of each series instead of trying
+21 tones, which is about 5 times faster. **Colors change:** the first series
+keeps its color, and later series can be lighter or darker. Series stay about
+as far apart as before, on average, in normal, protan, and deutan vision.
+
 ## 2.2.0
 
 `ChartColors.categoricalAt(index)` returns the color of one series. It is the
