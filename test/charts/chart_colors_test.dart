@@ -605,9 +605,8 @@ void main() {
             for (var j = i + 1; j < 5; j++) {
               for (var v = 0; v < 3; v++) {
                 expect(
-                  Cam16.fromInt(
-                    colors[i][v],
-                  ).distance(Cam16.fromInt(colors[j][v])),
+                  Cam16.fromInt(colors[i][v])
+                      .distance(Cam16.fromInt(colors[j][v])),
                   greaterThan(2.0),
                   reason:
                       'seed ${hexFromArgb(seed.argb)} '
