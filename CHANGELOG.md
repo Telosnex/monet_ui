@@ -1,3 +1,9 @@
+## 2.2.0
+
+`ChartColors.categoricalAt(index)` returns the color of one series. It is the
+same color as `categorical(index + 1).last`, without a copy of the colors
+before it. Use it to look up series colors one at a time.
+
 ## 2.1.1
 
 Fixes `MenuButton`s that share a `MenuButtonController`: disposing a button, or
