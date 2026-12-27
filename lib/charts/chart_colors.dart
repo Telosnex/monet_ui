@@ -206,13 +206,13 @@ class ChartColors {
   ///
   /// Tone: series 0 is at [farTone], maximum separation from the background,
   /// because it is the color of every single-series chart. Each later series
-  /// tries 21 tones from [categoricalNearTone] to [farTone] and takes the
-  /// one farthest from every earlier series: the smallest CAM16-UCS distance
-  /// to any earlier series, in normal, protan, or deutan vision, is as large
-  /// as possible. A tone is only tried if the color is at least as visible
-  /// against the background as a gray at [nearTone], in every vision, and
-  /// not the same ARGB as an earlier series. Ties go to mid-band, where more
-  /// chroma is available.
+  /// takes a tone from [categoricalNearTone] to [farTone] that is far from
+  /// every earlier series: the smallest CAM16-UCS distance to any earlier
+  /// series, in normal, protan, or deutan vision, is large. That tone is an
+  /// edge of the band or the middle of a gap between earlier series, so it is
+  /// calculated, not searched for; see [_gapCenters]. A color is only used if
+  /// it is at least as visible against the background as a gray at
+  /// [nearTone], in every vision, and not the same ARGB as an earlier series.
   ///
   /// Scoring uses the *rendered* colors: gamut clamping can pull two
   /// requested directions 40° apart to within ≃10° of each other for vivid
@@ -267,25 +267,146 @@ class ChartColors {
     if (_series.isEmpty) return at(1.0);
 
     _Series? best;
-    var bestScore = double.negativeInfinity;
-    for (var k = 0; k <= 20; k++) {
-      final fraction = k / 20.0;
-      final candidate = at(fraction);
-      if (_series.any((s) => s.color.argb == candidate.color.argb)) continue;
-      if (!_isVisibleInEveryVision(candidate.seen)) continue;
+    var bestDistance = double.negativeInfinity;
+    // The solved colors, in tone order.
+    final path = <({double fraction, _Series color, bool visible})>[];
+    void solve(double fraction) {
+      final color = at(fraction);
+      final visible = _isVisibleInEveryVision(color.seen);
+      final index = path.indexWhere((p) => p.fraction > fraction);
+      path.insert(index < 0 ? path.length : index, (
+        fraction: fraction,
+        color: color,
+        visible: visible,
+      ));
+      if (!visible) return;
+      if (_series.any((s) => s.color.argb == color.color.argb)) return;
       var nearest = double.infinity;
       for (final other in _series) {
-        nearest = math.min(nearest, candidate.distanceTo(other));
+        nearest = math.min(nearest, color.distanceTo(other));
       }
-      final score = nearest - (fraction - 0.5).abs() * 1e-3;
-      if (score > bestScore) {
-        bestScore = score;
-        best = candidate;
+      if (nearest > bestDistance) {
+        bestDistance = nearest;
+        best = color;
       }
     }
-    // No tone qualifies only on degenerate bands; take the tone farthest
-    // from the background.
-    return best ?? at(1.0);
+
+    [0.0, 0.5, 1.0].forEach(solve);
+
+    // If part of the band is not visible enough, the usable band ends where
+    // visibility does. Bisect to that edge.
+    for (var step = 0; step < 4; step++) {
+      for (var i = path.length - 1; i > 0; i--) {
+        if (path[i - 1].visible != path[i].visible) {
+          solve((path[i - 1].fraction + path[i].fraction) / 2);
+        }
+      }
+    }
+
+    // Solve the widest gap. The path between solved colors is not quite
+    // straight, so a gap can be narrower than calculated. The solved color
+    // then splits the path there, and the next pass is more accurate. Stop
+    // when no gap promises 5% more than the best color.
+    for (var step = 0; step < 8; step++) {
+      var widest = (distance: bestDistance * 1.05, fraction: -1.0);
+      for (var i = 1; i < path.length; i++) {
+        final from = path[i - 1];
+        final to = path[i];
+        final width = to.fraction - from.fraction;
+        if (!from.visible || !to.visible || width < 0.02) continue;
+        for (final gap in _gapCenters(from.color, to.color)) {
+          if (gap.distance > widest.distance) {
+            widest = (
+              distance: gap.distance,
+              fraction: from.fraction + gap.fraction * width,
+            );
+          }
+        }
+      }
+      if (widest.fraction < 0) break;
+      solve(widest.fraction);
+    }
+
+    // Narrow bands, for example at a high contrast dial, can leave no color.
+    if (best == null) {
+      for (var k = 1; k < 20; k++) {
+        solve(k / 20.0);
+      }
+    }
+    return best ?? path.last.color;
+  }
+
+  /// Where a color that moves from [from] to [to] is midway between its two
+  /// nearest earlier series, with its distance to them there.
+  ///
+  /// The path is taken as a straight line in CAM16-UCS. The squared distance
+  /// to each earlier series is then a parabola in the fraction, and all
+  /// parabolas for one vision have the same curvature. The distance to the
+  /// nearest series is their lower envelope, which can only peak at an end of
+  /// the path or where two parabolas cross. This walks the envelope from
+  /// crossing to crossing.
+  List<({double distance, double fraction})> _gapCenters(
+    _Series from,
+    _Series to,
+  ) {
+    // Squared distance = (a * fraction + b) * fraction + c.
+    final parabolas = <({double a, double b, double c})>[];
+    for (var vision = 0; vision < from.cams.length; vision++) {
+      final start = from.cams[vision];
+      final end = to.cams[vision];
+      final dJ = end.jstar - start.jstar;
+      final dA = end.astar - start.astar;
+      final dB = end.bstar - start.bstar;
+      for (final other in _series) {
+        final cam = other.cams[vision];
+        final j = start.jstar - cam.jstar;
+        final a = start.astar - cam.astar;
+        final b = start.bstar - cam.bstar;
+        parabolas.add((
+          a: dJ * dJ + dA * dA + dB * dB,
+          b: 2 * (dJ * j + dA * a + dB * b),
+          c: j * j + a * a + b * b,
+        ));
+      }
+    }
+
+    final result = <({double distance, double fraction})>[];
+    var lowest = parabolas.reduce((x, y) => y.c < x.c ? y : x);
+    var fraction = 0.0;
+    // Two parabolas cross at most twice, which bounds the number of steps.
+    for (var step = 0; step < 2 * parabolas.length; step++) {
+      var next = 1.0;
+      ({double a, double b, double c})? nextLowest;
+      for (final other in parabolas) {
+        final a = other.a - lowest.a;
+        final b = other.b - lowest.b;
+        final c = other.c - lowest.c;
+        final double crossing;
+        if (a.abs() < 1e-9) {
+          if (b >= 0) continue;
+          crossing = -c / b;
+        } else {
+          final discriminant = b * b - 4 * a * c;
+          if (discriminant <= 0) continue;
+          // Of the two roots, the one where [other] becomes the lower.
+          crossing = (-b - math.sqrt(discriminant)) / (2 * a);
+        }
+        if (crossing > fraction + 1e-9 && crossing < next) {
+          next = crossing;
+          nextLowest = other;
+        }
+      }
+      if (nextLowest == null) break;
+      lowest = nextLowest;
+      fraction = next;
+      final squared = (lowest.a * fraction + lowest.b) * fraction + lowest.c;
+      result.add((
+        // [Cam16.distance]'s scale, from the squared distance.
+        distance: 1.41 * math.pow(math.max(squared, 0.0), 0.63 / 2),
+        fraction: fraction,
+      ));
+    }
+    return result;
   }
 
   /// Ordered low → high ramp at the seed's hue.

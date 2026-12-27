@@ -179,9 +179,9 @@ void main() {
     );
 
     test('every pair stays apart in normal, protan, and deutan vision', () {
-      // The rule categorical() maximizes. Probe of 375 palettes (25 seeds,
-      // 5 backgrounds, 3 dials): worst pair CAM16-UCS 2.66 at n = 8 and
-      // 1.98 at n = 13, across the three visions.
+      // The distance categorical() makes large. Probe of 375 palettes (25
+      // seeds, 5 backgrounds, dials 0.3 to 0.7): worst pair CAM16-UCS 2.37 at
+      // n = 8 and 1.82 at n = 13, across the three visions.
       for (final chart in [
         ChartColors.fromColorAndBackground(const Color(0xfff40009), white),
         ChartColors.fromColorAndBackground(const Color(0xff4d9bce), tinted),
@@ -576,6 +576,44 @@ void main() {
                     'seed ${hexFromArgb(seed.argb)} bg ${hexFromArgb(bg.argb)} '
                     '${hexFromArgb(c.argb)} vision $v',
               );
+            }
+          }
+        }
+      }
+    });
+
+    test('series stay apart when part of the band is not visible', () {
+      // At a low dial, the near edge of the band can fail the visibility
+      // check. Without a search for the visible edge, the worst pair of the
+      // first 5 series was CAM16-UCS 0.76.
+      for (final seed in [
+        ...seeds,
+        const Color(0xff6750a4),
+        const Color(0xfff40009),
+        const Color(0xff4d9bce),
+        const Color(0xff808080),
+        const Color(0xff00ff00),
+      ]) {
+        for (final bg in [...backgrounds, const Color(0xff777777)]) {
+          final chart = ChartColors.fromColorAndBackground(
+            seed,
+            bg,
+            contrast: 0.2,
+          );
+          final colors = [for (final c in chart.categorical(5)) seen(c.argb)];
+          for (var i = 0; i < 5; i++) {
+            for (var j = i + 1; j < 5; j++) {
+              for (var v = 0; v < 3; v++) {
+                expect(
+                  Cam16.fromInt(
+                    colors[i][v],
+                  ).distance(Cam16.fromInt(colors[j][v])),
+                  greaterThan(2.0),
+                  reason:
+                      'seed ${hexFromArgb(seed.argb)} '
+                      'bg ${hexFromArgb(bg.argb)} pair $i,$j vision $v',
+                );
+              }
             }
           }
         }
