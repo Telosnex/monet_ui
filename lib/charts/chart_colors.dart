@@ -230,13 +230,27 @@ class ChartColors {
   /// the distinguishable series at roughly three.
   List<Color> categorical(int n) {
     if (n < 0) throw RangeError.range(n, 0, null, 'n');
-    while (_series.length < n) {
-      _series.add(_nextSeries());
-    }
+    _growSeriesTo(n);
     return List.unmodifiable([for (final s in _series.take(n)) s.color]);
   }
 
+  /// The color of series [index], the same as `categorical(index + 1).last`.
+  ///
+  /// Use this to look up colors one at a time: [categorical] copies every
+  /// color up to its count on each call, and this copies none.
+  Color categoricalAt(int index) {
+    if (index < 0) throw RangeError.range(index, 0, null, 'index');
+    _growSeriesTo(index + 1);
+    return _series[index].color;
+  }
+
   final List<_Series> _series = [];
+
+  void _growSeriesTo(int length) {
+    while (_series.length < length) {
+      _series.add(_nextSeries());
+    }
+  }
 
   _Series _nextSeries() {
     final direction = sanitizeDegreesDouble(

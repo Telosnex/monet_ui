@@ -251,6 +251,23 @@ void main() {
       }
     });
 
+    test('categoricalAt(i) is color i of categorical, in any order', () {
+      final expected = onLight().categorical(24);
+
+      final increasing = onLight();
+      expect([
+        for (var i = 0; i < 24; i++) increasing.categoricalAt(i),
+      ], expected);
+
+      final decreasing = onLight();
+      expect([
+        for (var i = 23; i >= 0; i--) decreasing.categoricalAt(i),
+      ], expected.reversed);
+      expect(decreasing.categorical(24), expected);
+
+      expect(() => onLight().categoricalAt(-1), throwsRangeError);
+    });
+
     test('near-neutral seeds still yield chromatic, distinct series', () {
       final chart = ChartColors.fromColorAndBackground(
         const Color(0xff888888),
