@@ -16,8 +16,10 @@ function svgWithBox(box: {x: number; width: number}, viewBox = '0 0 24 24') {
 
 describe('svgInk', () => {
   test('is the ink as fractions of the viewBox', () => {
-    document.body.append(svgWithBox({x: 5, width: 14}));
-    expect(svgInk(document.querySelector('svg'))).toEqual({left: 5 / 24, width: 14 / 24});
+    const svg = svgWithBox({x: 5, width: 14});
+    svg.style.strokeWidth = '0';
+    document.body.append(svg);
+    expect(svgInk(svg)).toEqual({left: 5 / 24, width: 14 / 24});
     document.body.replaceChildren();
   });
 
