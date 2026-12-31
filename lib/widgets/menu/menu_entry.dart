@@ -6,6 +6,7 @@ import 'package:monet_ui/theming/monet_theme.dart';
 import 'package:monet_ui/theming/monet_theme_data.dart';
 import 'package:monet_ui/theming/palette.dart';
 import 'package:monet_ui/widgets/icon_size.dart';
+import 'package:monet_ui/widgets/menu/monet_menu_overlay.dart';
 import 'package:monet_ui/widgets/monet_icon.dart';
 import 'package:monet_ui/widgets/monet_rich_text.dart';
 import 'package:monet_ui/widgets/monet_tooltip.dart';
@@ -60,6 +61,11 @@ abstract class MenuEntry extends Widget {
     /// Dictates space between [title] and [trailing].
     MainAxisAlignment mainAxisAlignment = .start,
     bool isTapDismissal = true,
+
+    /// Whether a tap also closes the menus that this submenu opened from.
+    /// Set it to false for a value picker whose parent menu shows the new
+    /// value. Ignored if [isTapDismissal] is false.
+    bool dismissesParentMenus = true,
     required void Function()? action,
   }) {
     return MenuEntryStandard(
@@ -68,6 +74,7 @@ abstract class MenuEntry extends Widget {
       subtitleWidget: subtitleWidget,
       action: action,
       isTapDismissal: isTapDismissal,
+      dismissesParentMenus: dismissesParentMenus,
       subtitle: subtitle,
       subtitleMaxLines: subtitleMaxLines,
       icon: iconWidget == null ? icon : null,
@@ -118,6 +125,9 @@ abstract class MenuEntry extends Widget {
     required IconData icon,
     required void Function() action,
     bool isTapDismissal = true,
+
+    /// See [MenuEntry.create].
+    bool dismissesParentMenus = true,
   }) {
     return MenuEntryStandard(
       key: key,
@@ -126,6 +136,7 @@ abstract class MenuEntry extends Widget {
       safeColors: SemanticColors.errorPalette(context),
       action: action,
       isTapDismissal: isTapDismissal,
+      dismissesParentMenus: dismissesParentMenus,
     );
   }
 }
@@ -155,6 +166,9 @@ class MenuEntryStandard extends HookWidget implements MenuEntry {
 
   final bool isTapDismissal;
 
+  /// See [MenuEntry.create].
+  final bool dismissesParentMenus;
+
   /// Whether this entry represents the dropdown's current value.
   final bool selected;
 
@@ -175,6 +189,7 @@ class MenuEntryStandard extends HookWidget implements MenuEntry {
     this.backgroundColor,
     this.mainAxisAlignment = MainAxisAlignment.start,
     this.isTapDismissal = true,
+    this.dismissesParentMenus = true,
     this.selected = false,
   });
 
@@ -207,6 +222,7 @@ class MenuEntryStandard extends HookWidget implements MenuEntry {
       textSplashedColor: safeColors.backgroundSplashedText,
       trailingBuilder: trailing,
       isTapDismissal: isTapDismissal,
+      dismissesParentMenus: dismissesParentMenus,
       selected: selected,
       subtitle: subtitle,
       subtitleMaxLines: subtitleMaxLines,
@@ -277,6 +293,7 @@ class MenuEntryCompat extends MenuEntry {
     this.hoverColor,
     this.splashColor,
     this.isTapDismissal = true,
+    this.dismissesParentMenus = true,
     this.selected = false,
   });
 
@@ -313,6 +330,9 @@ class MenuEntryCompat extends MenuEntry {
   final TextStyle? textStyle;
 
   final bool isTapDismissal;
+
+  /// See [MenuEntry.create].
+  final bool dismissesParentMenus;
 
   /// Whether this entry represents the dropdown's current value.
   final bool selected;
@@ -366,6 +386,7 @@ class _MenuEntryActionElement extends ComponentElement {
       textStyle: widget.textStyle,
       trailingBuilder: widget.trailingBuilder,
       isTapDismissal: widget.isTapDismissal,
+      dismissesParentMenus: widget.dismissesParentMenus,
       selected: widget.selected,
     );
   }
@@ -399,6 +420,7 @@ class MenuEntryImpl extends HookWidget {
     this.trailing,
     this.trailingBuilder,
     this.isTapDismissal = true,
+    this.dismissesParentMenus = true,
     this.selected = false,
   });
   final MainAxisAlignment? mainAxisAlignment;
@@ -441,6 +463,9 @@ class MenuEntryImpl extends HookWidget {
   final TrailingWidgetBuilder? trailingBuilder;
 
   final bool isTapDismissal;
+
+  /// See [MenuEntry.create].
+  final bool dismissesParentMenus;
 
   /// Whether this entry represents the dropdown's current value.
   final bool selected;
@@ -661,7 +686,14 @@ class MenuEntryImpl extends HookWidget {
             onTap: (enabled ?? (action != null))
                 ? () {
                     if (isTapDismissal) {
-                      Navigator.of(context).pop();
+                      final menu = dismissesParentMenus
+                          ? MonetMenuOverlayController.maybeOf(context)
+                          : null;
+                      if (menu != null) {
+                        menu.hideWithParents();
+                      } else {
+                        Navigator.of(context).pop();
+                      }
                     }
                     action?.call();
                   }

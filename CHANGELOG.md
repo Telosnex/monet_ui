@@ -1,3 +1,11 @@
+## 2.4.0
+
+**Behavior change:** a tap on a submenu entry now closes every open menu, not
+only the submenu. To keep the parent menus open, for example for a value picker
+whose parent shows the new value, pass `dismissesParentMenus: false` to
+`MenuEntry.create`. Entries with `isTapDismissal: false` still keep every menu
+open. Remove code that closes the parent menu in an entry's action.
+
 ## 2.3.1
 
 `AnimatedExpandable` no longer cuts off shadows at the edges of its content.

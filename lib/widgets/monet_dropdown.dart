@@ -560,6 +560,7 @@ extension _MonetDropdownMenuEntryAdapter on MenuEntry {
         subtitleMaxLines: entry.subtitleMaxLines,
         mainAxisAlignment: entry.mainAxisAlignment,
         isTapDismissal: entry.isTapDismissal,
+        dismissesParentMenus: entry.dismissesParentMenus,
         selected: selected || entry.selected,
       ),
       MenuEntryCompat entry => MenuEntryCompat(
@@ -589,6 +590,7 @@ extension _MonetDropdownMenuEntryAdapter on MenuEntry {
         subtitle: entry.subtitle,
         subtitleMaxLines: entry.subtitleMaxLines,
         isTapDismissal: entry.isTapDismissal,
+        dismissesParentMenus: entry.dismissesParentMenus,
         selected: selected || entry.selected,
       ),
       // Preserve the original key so Flutter can correctly reconcile

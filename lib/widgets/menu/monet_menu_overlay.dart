@@ -69,6 +69,13 @@ class MonetMenuOverlayController with UiLoggy {
   bool _isClosing = false;
   bool _isDisposedCalled = false;
 
+  /// The menu that holds this menu's anchor, if this menu is a submenu.
+  MonetMenuOverlayController? _parent;
+
+  /// The controller of the menu that contains [context], if any.
+  static MonetMenuOverlayController? maybeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<_MonetMenuScope>()?.controller;
+
   /// Whether the overlay is currently visible.
   bool get isShowing => _overlayEntry != null;
 
@@ -115,6 +122,7 @@ class MonetMenuOverlayController with UiLoggy {
     _isContentMeasuredListenable.value = false;
     _minContentWidth = _computeBaselineWidth(geometry, appearance);
     _anchorBox = anchorBox;
+    _parent = maybeOf(context);
     _ensureAnchorTracking();
 
     if (_overlayEntry == null) {
@@ -133,7 +141,10 @@ class MonetMenuOverlayController with UiLoggy {
 
       _overlayEntry = OverlayEntry(
         builder: (overlayContext) {
-          Widget overlayContent = _MonetMenuOverlay(controller: this);
+          Widget overlayContent = _MonetMenuScope(
+            controller: this,
+            child: _MonetMenuOverlay(controller: this),
+          );
           // Place our override *inside* captureAll so it is the innermost
           // MonetTheme and wins over the captured ambient one.
           if (paletteTheme != null) {
@@ -198,7 +209,15 @@ class MonetMenuOverlayController with UiLoggy {
       _isClosing = false;
       _minContentWidth = _kDefaultMinWidth;
       _anchorBox = null;
+      _parent = null;
     }
+  }
+
+  /// Hide this menu and each menu that it opened from.
+  void hideWithParents() {
+    final parent = _parent;
+    hide();
+    parent?.hideWithParents();
   }
 
   /// Dispose of the controller and any resources it holds.
@@ -364,6 +383,17 @@ class MonetMenuAppearance {
   final BoxConstraints? constraints;
   final Curve? entryCurve;
   final Duration? entryDuration;
+}
+
+/// Lets menu entries, and the submenus that they open, find their menu.
+class _MonetMenuScope extends InheritedWidget {
+  const _MonetMenuScope({required this.controller, required super.child});
+
+  final MonetMenuOverlayController controller;
+
+  @override
+  bool updateShouldNotify(_MonetMenuScope oldWidget) =>
+      controller != oldWidget.controller;
 }
 
 class _MonetMenuOverlay extends StatefulWidget {
