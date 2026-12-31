@@ -1,3 +1,13 @@
+## 2.5.0
+
+`MenuEntrySurface` gives a menu row with custom content the hover, focus, press
+and selected colors of `MenuEntry.create`. Text and icons without a color of
+their own follow the state, and its builder gets the colors for the rest. Use it
+in a `MenuEntryWidget` instead of an `InkWell`.
+
+In `MenuEntry.create`, an `iconWidget` or `trailing` widget without a color of
+its own now follows the state too.
+
 ## 2.4.0
 
 **Behavior change:** a tap on a submenu entry now closes every open menu, not

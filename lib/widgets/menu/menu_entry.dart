@@ -552,12 +552,20 @@ class MenuEntryImpl extends HookWidget {
                   iconWidgetIsFlexible
                       ? Flexible(
                           child: IconTheme.merge(
-                            data: IconThemeData(opacity: 1.0, size: iconSize),
+                            data: IconThemeData(
+                              color: resolvedIconColor,
+                              opacity: 1.0,
+                              size: iconSize,
+                            ),
                             child: iconWidget!,
                           ),
                         )
                       : IconTheme.merge(
-                          data: IconThemeData(opacity: 1.0, size: iconSize),
+                          data: IconThemeData(
+                            color: resolvedIconColor,
+                            opacity: 1.0,
+                            size: iconSize,
+                          ),
                           child: iconWidget!,
                         ),
                   const HorizontalPadding(),
@@ -634,9 +642,18 @@ class MenuEntryImpl extends HookWidget {
         ),
         Row(
           children: [
-            if (trailingBuilder != null)
-              ?trailingBuilder?.call(context, statesController),
-            if (trailingBuilder == null && trailing != null) trailing!,
+            if (trailingBuilder?.call(context, statesController) ??
+                    (trailingBuilder == null ? trailing : null)
+                case final trailing?)
+              // A trailing widget without a color of its own follows the
+              // state, as the icon and the title do.
+              DefaultTextStyle.merge(
+                style: TextStyle(color: resolvedTextColor),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: resolvedIconColor),
+                  child: trailing,
+                ),
+              ),
             if (trailing == null && trailingBuilder == null) ...[
               HorizontalPadding(),
               HorizontalPaddingHalf(),
@@ -680,6 +697,12 @@ class MenuEntryImpl extends HookWidget {
             hoverColor:
                 backgroundHoveredColor ??
                 MonetTheme.of(context).primary.backgroundHovered,
+            focusColor:
+                backgroundHoveredColor ??
+                MonetTheme.of(context).primary.backgroundHovered,
+            highlightColor:
+                backgroundSplashedColor ??
+                MonetTheme.of(context).primary.backgroundSplashed,
             splashColor:
                 backgroundSplashedColor ??
                 MonetTheme.of(context).primary.backgroundSplashed,
