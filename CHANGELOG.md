@@ -1,3 +1,9 @@
+## 2.3.1
+
+`AnimatedExpandable` no longer cuts off shadows at the edges of its content.
+It does not clip when fully expanded. During the animation, it clips only the
+top and bottom.
+
 ## 2.3.0
 
 `ChartColors.categorical` calculates the tone of each series instead of trying

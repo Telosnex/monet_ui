@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monet_ui/flux/flux.dart';
@@ -10,6 +12,10 @@ import 'package:monet_ui/widgets/monet_expansion_animations.dart';
 /// The exit animation fades the content out, the net effect of the animations
 /// is it looks like the content is shrinking down and going "behind" the
 /// header as it fades.
+///
+/// When fully expanded, the content is not clipped. During the animation, only
+/// its top and bottom are clipped. So shadows at the edges of [expandedChild]
+/// need no padding.
 class AnimatedExpandable extends HookWidget {
   const AnimatedExpandable({
     super.key,
@@ -105,9 +111,19 @@ class AnimatedExpandable extends HookWidget {
       crossAxisAlignment: .stretch,
       children: [
         RepaintBoundary(child: persistentChild),
-        SizeTransition(
-          sizeFactor: animation,
-          alignment: AlignmentDirectional.topStart,
+        // Not SizeTransition: it always clips all four sides.
+        AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => ClipRect(
+            clipper: const _VerticalClipper(),
+            clipBehavior: animation.isCompleted ? .none : .hardEdge,
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              // The spring can go below 0.
+              heightFactor: math.max(animation.value, 0.0),
+              child: child,
+            ),
+          ),
           child: FadeTransition(
             opacity: animation,
             child: shouldBuildExpandedChild
@@ -118,4 +134,19 @@ class AnimatedExpandable extends HookWidget {
       ],
     );
   }
+}
+
+/// Clips the top and bottom. The sides have room for shadows.
+class _VerticalClipper extends CustomClipper<Rect> {
+  const _VerticalClipper();
+
+  /// Larger than the shadow of any Monet surface.
+  static const double _sideBleed = 64;
+
+  @override
+  Rect getClip(Size size) =>
+      .fromLTRB(-_sideBleed, 0, size.width + _sideBleed, size.height);
+
+  @override
+  bool shouldReclip(_VerticalClipper oldClipper) => false;
 }
