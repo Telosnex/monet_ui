@@ -19,6 +19,9 @@ typedef MenuButtonItemBuilder = List<MenuEntry> Function(BuildContext context);
 class MenuButton extends StatefulWidget {
   static const kElevation = 16.0;
 
+  /// The spring that opens a menu: [MonetDropdownButton] uses it too.
+  static final FluxCurve entryCurve = FluxCurve(spring: FluxSpring.snappy);
+
   /// Shifts every menu from its anchor. Apps set this for screen recordings
   /// whose capture area is offset from the window.
   static Offset debugAnchorOffset = Offset.zero;
@@ -119,7 +122,6 @@ class MenuButton extends StatefulWidget {
 class _MenuButtonState extends State<MenuButton> with UiLoggy {
   late final MonetMenuOverlayController _overlayController =
       MonetMenuOverlayController();
-  late final FluxCurve _entryCurve = FluxCurve(spring: FluxSpring.snappy);
   WidgetStatesController? _ownStatesController;
   BuildContext? _anchorContext;
   bool _overlayUpdateScheduled = false;
@@ -182,8 +184,8 @@ class _MenuButtonState extends State<MenuButton> with UiLoggy {
         context,
         widget.borderColor ?? primaryTheme.backgroundBorder,
       ),
-      entryCurve: _entryCurve,
-      entryDuration: _entryCurve.duration,
+      entryCurve: MenuButton.entryCurve,
+      entryDuration: MenuButton.entryCurve.duration,
     );
   }
 

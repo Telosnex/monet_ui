@@ -1,3 +1,8 @@
+## 2.5.1
+
+`MonetDropdown` menus now open with the same fade and scale as `MenuButton`
+menus. Before, they appeared at once.
+
 ## 2.5.0
 
 `MenuEntrySurface` gives a menu row with custom content the hover, focus, press

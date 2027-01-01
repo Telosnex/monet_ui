@@ -389,6 +389,8 @@ class MonetDropdownButton extends HookWidget with UiLoggy {
         // constraints:
         // constraints ?? BoxConstraints(maxWidth: ScreenBreakpoints.screenSmallWidth),
         shape: shapeBorder(context, primaryTheme.backgroundBorder),
+        entryCurve: MenuButton.entryCurve,
+        entryDuration: MenuButton.entryCurve.duration,
       );
     }
 
